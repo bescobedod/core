@@ -43,7 +43,9 @@ const viewMap: Record<string, string> = {
   PedidosPolloLecturaView: 'reporte-pedidos-pollo',
   PedidosInsumoLecturaView: 'reporte-pedidos-insumo',
   VisitasView: 'visitas',
-  MarcajeView: 'marcaje'
+  MarcajeView: 'marcaje',
+  CuponesView: 'cupon',
+
 };
 
 function getIcon(name: string) {
@@ -148,7 +150,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
           {menus.filter(m => m.visible).map(m => {
             const Icon = getIcon(m.icono);
             const view = viewMap[m.nombre_menu ?? ""] ?? "home";
-            
+            console.log(view)
             return (
               <button
               key={m.id_menu}

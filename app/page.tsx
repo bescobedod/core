@@ -36,6 +36,7 @@ import { PedidosPolloLecturaView } from "./pages/PedidosPolloLecturaView";
 import { PedidosInsumoLecturaView } from "./pages/PedidosInsumoLecturaView";
 import { VisitasView } from "./pages/VisitasView";
 import { MarcajeView } from "./pages/MarcajeView";
+import {CuponView} from "./pages/CuponesView";
 
 type View =
   "login"
@@ -65,7 +66,8 @@ type View =
   | "reporte-pedidos-pollo"
   | "reporte-pedidos-insumo"
   | "visitas"
-  | "marcaje";
+  | "marcaje"
+  | "cupon";
 
 export default function App() {
   const [isClient, setIsClient] = useState(false);
@@ -314,6 +316,8 @@ export default function App() {
             {currentView === "sede-transporte" && <SedeTransporteView />}
             {currentView === "visitas" && <VisitasView />}
             {currentView === "marcaje" && <MarcajeView />}
+            {currentView === "cupon" && <CuponView onBack={goBack} />}
+
           </div>
         </div>
         <div className="hidden lg:block w-64 bg-white shadow-2xl border-l border-gray-200 flex-shrink-0 fixed top-[100px] right-0 bottom-0 h-[calc(100vh-80px)]">
