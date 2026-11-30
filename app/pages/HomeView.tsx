@@ -32,6 +32,7 @@ const viewMap: Record<string, string> = {
   RoutesInsumoView: 'rutas-insumo',
   PedidosInsumosView: 'pedidos-insumo',
   FixedAssetsView: 'pedidos-af',
+  GruposArticulosInsumosView: 'grupos-articulos-insumos',
   CamionesEnRutaPolloView: 'camiones-en-ruta-pollo',
   CamionesEnRutaInsumoView: 'camiones-en-ruta-insumos',
   NotificacionDestinatariosView: 'destinatarios-notificacion',

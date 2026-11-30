@@ -24,6 +24,7 @@ import { RoutesPolloView } from "./pages/RoutesPolloView";
 import { RoutesInsumoView } from "./pages/RoutesInsumoView";
 import { PedidosInsumosView } from "./pages/PedidosInsumoView";
 import { FixedAssetsView } from "./pages/FixedAssetsView";
+import { GruposArticulosInsumosView } from "./pages/GruposArticulosInsumosView";
 import { CamionesEnRutaPolloView } from "./pages/CamionesEnRutaPolloView";
 import { CamionesEnRutaInsumoView } from "./pages/CamionesEnRutaInsumoView";
 import { NotificacionDestinatariosView } from "./pages/NotificacionDestinatariosView";
@@ -58,6 +59,7 @@ type View =
   | "rutas-insumo"
   | "pedidos-insumo"
   | "pedidos-af"
+  | "grupos-articulos-insumos"
   | "camiones-en-ruta-pollo"
   | "camiones-en-ruta-insumos"
   | "destinatarios-notificacion"
@@ -226,15 +228,17 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const method = localStorage.getItem("login_method");
 
     if (method === "microsoft") {
+      // Solo cierra sesión en Core: MSAL limpia su caché local sin
+      // redirigir a Microsoft, así la sesión de Microsoft del navegador sigue abierta.
+      try {
+        await instance.clearCache({ account: accounts[0] });
+      } catch {}
       localStorage.clear();
-      instance.logoutRedirect({
-        account: accounts[0],
-        postLogoutRedirectUri: msalConfig.auth.postLogoutRedirectUri
-      });
+      window.location.href = msalConfig.auth.postLogoutRedirectUri;
     } else {
       localStorage.clear();
       window.location.reload();
@@ -312,6 +316,7 @@ export default function App() {
             {currentView === "rutas-insumo" && <RoutesInsumoView/>}
             {currentView === "pedidos-insumo" && <PedidosInsumosView/>}
             {currentView === "pedidos-af" && <FixedAssetsView onBack={goBack} />}
+            {currentView === "grupos-articulos-insumos" && <GruposArticulosInsumosView />}
             {currentView === "camiones-en-ruta-pollo" && <CamionesEnRutaPolloView />}
             {currentView === "camiones-en-ruta-insumos" && <CamionesEnRutaInsumoView />}
             {currentView === "destinatarios-notificacion" && <NotificacionDestinatariosView />}

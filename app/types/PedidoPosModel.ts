@@ -28,8 +28,11 @@ export interface PedidoPosTienda {
   sap_docnum: number | null;
   sap_error: string | null;
   items: PedidoPosItem[];
-  // Pollo: las tiendas no traen estos campos (se toman como TIENDA); los pedidos de clientes externos de pollo artesano sí.
-  origen?: "TIENDA" | "CLIENTE";
+  // Pollo: las tiendas no traen estos campos (se toman como TIENDA); los pedidos de clientes externos de pollo artesano
+  // (CLIENTE) y los pedidos especiales (ESPECIAL, vendor PE AVICOLA) sí.
+  origen?: "TIENDA" | "CLIENTE" | "ESPECIAL";
+  // Solo pedidos especiales: el comentario que trae el pedido.
+  comentario?: string | null;
   // Estado propio del pedido de cliente (CREADO, VALIDADO...); `estado` ya viene traducido al de las tiendas.
   estado_origen?: string;
   nombre_tienda_referencia?: string | null;

@@ -1,6 +1,6 @@
 import { authFetch } from "../utils/auth-fetch";
+import { ComparativoStockItem } from "../types/StockModel";
 import {
-  AsignacionEspecial,
   ClienteAvicola,
   CrearClienteAvicolaPayload,
   CrearPedidoArtesanoPayload,
@@ -8,12 +8,13 @@ import {
   DatosDeposito,
   FiltrosPedidosArtesano,
   FiltrosPedidosEspeciales,
-  ItemStockEspecial,
   PaginaPedidos,
   PedidoArtesano,
   PedidoEspecial,
   PilotoArtesano,
   ProductoArtesano,
+  ResumenRutaEspecial,
+  RutaEspecial,
   StockArtesano,
   ClienteConPedidos,
 } from "../types/PedidoEspecialModel";
@@ -73,21 +74,131 @@ export function rechazarPedidoEspecial(id: string, motivo: string): Promise<Pedi
   return accionPedidoEspecial("rechazar", { id, motivo }, "Error al rechazar el pedido");
 }
 
-// Stock del muelle Central para los artículos del pedido.
-export async function getStockPedidoEspecial(id: string): Promise<ItemStockEspecial[]> {
-  const params = new URLSearchParams({ id });
-  const response = await authFetch(`/pedidoEspecial/getStock?${params.toString()}`);
+// ---------------------------------------------------------------------------
+// Integración en la ruta de Pedidos de Pollo (PedidosPolloIntegradoApi.ts).
+// El envío a SAP, el ticket, el resumen de ruta y los QRs van con los de Pollo.
+// ---------------------------------------------------------------------------
 
-  return (await leerRespuesta(response, "Error al calcular el stock")).stock;
+// Pedidos especiales de una ruta y fecha, con la forma de una ruta de Pollo.
+// null si la ruta no tiene pedidos especiales esa fecha.
+export async function getPedidosRutaEspecial(rutaId: string, fecha: string): Promise<RutaEspecial | null> {
+  const params = new URLSearchParams({ ruta_id: rutaId, fecha_requerida: fecha });
+  const response = await authFetch(`/pedidoEspecial/getPedidosRuta?${params.toString()}`);
+  const data = await leerRespuesta(response, "Error al obtener los pedidos especiales de la ruta");
+
+  return data.rutas[0] || null;
 }
 
-// Guarda lo asignado a cada línea; el pedido pasa a EN_PREPARACION.
-export function guardarAsignacionPedidoEspecial(id: string, asignaciones: AsignacionEspecial[]): Promise<PedidoEspecial> {
-  return accionPedidoEspecial("guardarAsignacion", { id, asignaciones }, "Error al guardar la asignación");
+// Especiales de una fecha y división, agrupados por ruta (vista de solo lectura de Pollo).
+// Con 'lectura_division' el backend usa siempre la división del usuario.
+export async function getPedidosEspecialesPorDivision(fecha: string, division: string): Promise<RutaEspecial[]> {
+  const params = new URLSearchParams({ fecha_requerida: fecha, division });
+  const response = await authFetch(`/pedidoEspecial/getPedidosPorDivision?${params.toString()}`);
+
+  return (await leerRespuesta(response, "Error al obtener los pedidos especiales")).rutas;
 }
 
-export function marcarPedidoEspecialListo(id: string): Promise<PedidoEspecial> {
-  return accionPedidoEspecial("marcarListo", { id }, "Error al marcar el pedido como listo");
+// Cuántos pedidos especiales tiene cada ruta ese día (para el selector de ruta).
+export async function getResumenRutasEspecial(fecha: string): Promise<ResumenRutaEspecial[]> {
+  const params = new URLSearchParams({ fecha });
+  const response = await authFetch(`/pedidoEspecial/getResumenRutas?${params.toString()}`);
+
+  return (await leerRespuesta(response, "Error al obtener el resumen de rutas")).rutas;
+}
+
+// Total solicitado vs. stock del muelle de la ruta (requiere el candado).
+export async function getComparativoRutaEspecial(rutaId: string, fecha: string): Promise<ComparativoStockItem[]> {
+  const params = new URLSearchParams({ ruta_id: rutaId, fecha });
+  const response = await authFetch(`/pedidoEspecial/getComparativoRuta?${params.toString()}`);
+
+  return (await leerRespuesta(response, "Error al calcular el stock")).comparativo;
+}
+
+export async function guardarAsignacionRutaEspecial(
+  rutaId: string,
+  fecha: string,
+  asignaciones: { detalle_id: string; cantidad_asignada: number; ajustado_manual: boolean }[]
+): Promise<{ pedidos_actualizados: number; lineas_actualizadas: number }> {
+  return enviar(
+    "/pedidoEspecial/guardarAsignacionRuta",
+    { ruta_id: rutaId, fecha, asignaciones },
+    "Error al guardar la asignación"
+  );
+}
+
+// Cambiar fecha y cancelar (mismas reglas que en Pollo).
+export function cambiarFechaPedidoEspecial(
+  pedidoId: string,
+  fecha: string
+): Promise<{ numero_pedido: string; fecha_requerida: string; asignacion_reiniciada: boolean }> {
+  return enviar("/pedidoEspecial/cambiarFecha", { pedido_id: pedidoId, fecha_requerida: fecha }, "Error al cambiar la fecha de entrega");
+}
+
+export function cancelarPedidoEspecial(pedidoId: string, motivo: string): Promise<{ numero_pedido: string }> {
+  return enviar("/pedidoEspecial/cancelar", { pedido_id: pedidoId, motivo }, "Error al cancelar el pedido");
+}
+
+// Reportes (mismos de Pollo, solo especiales). PDF: URL de objeto para un iframe; Excel: se descarga.
+export interface OpcionesReporteEspecial {
+  division?: string;
+  muelles?: string[];
+  fechaHasta?: string;
+  productos?: string[];
+}
+
+function paramsReporteEspecial(fecha: string | null, opciones: OpcionesReporteEspecial, formato: "pdf" | "excel"): URLSearchParams {
+  const params = new URLSearchParams({ formato });
+  if (fecha) params.set("fecha", fecha);
+  if (opciones.division) params.set("division", opciones.division);
+  if (opciones.muelles && opciones.muelles.length > 0) params.set("muelles", opciones.muelles.join(","));
+  if (opciones.fechaHasta) params.set("fecha_hasta", opciones.fechaHasta);
+  if (opciones.productos && opciones.productos.length > 0) params.set("productos", opciones.productos.join(","));
+  return params;
+}
+
+async function reporteEspecial(ruta: string, params: URLSearchParams): Promise<Blob> {
+  const response = await authFetch(`/pedidoEspecial/${ruta}?${params.toString()}`);
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.details || data.error || "Error al generar el reporte");
+  }
+
+  return response.blob();
+}
+
+function guardarArchivo(blob: Blob, nombre: string) {
+  const url = window.URL.createObjectURL(blob);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+}
+
+export async function previsualizarReporteDetalleEspecial(fecha: string, opciones: OpcionesReporteEspecial = {}): Promise<string> {
+  return window.URL.createObjectURL(await reporteEspecial("generarReporteDetalle", paramsReporteEspecial(fecha, opciones, "pdf")));
+}
+
+export async function descargarExcelReporteDetalleEspecial(fecha: string, opciones: OpcionesReporteEspecial = {}): Promise<void> {
+  const rango = opciones.fechaHasta && opciones.fechaHasta > fecha ? `_a_${opciones.fechaHasta}` : "";
+  guardarArchivo(
+    await reporteEspecial("generarReporteDetalle", paramsReporteEspecial(fecha, opciones, "excel")),
+    `detalle_pedidos_especiales_${fecha}${rango}.xlsx`
+  );
+}
+
+export async function previsualizarReporteEnTransitoEspecial(division?: string): Promise<string> {
+  return window.URL.createObjectURL(await reporteEspecial("generarReporteEnTransito", paramsReporteEspecial(null, { division }, "pdf")));
+}
+
+export async function descargarExcelReporteEnTransitoEspecial(division?: string): Promise<void> {
+  guardarArchivo(
+    await reporteEspecial("generarReporteEnTransito", paramsReporteEspecial(null, { division }, "excel")),
+    "pedidos_especiales_en_transito.xlsx"
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -53,6 +53,7 @@ export interface ParametrosReporte {
   // Solo con mostrarTipos (Pedidos de Pollo): qué pedidos entran al reporte. Por defecto, los dos.
   incluirTiendas?: boolean;
   incluirClientes?: boolean;
+  incluirEspeciales?: boolean;
 }
 
 const MAX_DIAS_RANGO = 31;
@@ -97,6 +98,7 @@ export function ReporteParametrosModal({
   const [formato, setFormato] = useState<FormatoReporte>("pdf");
   const [incluirTiendas, setIncluirTiendas] = useState(true);
   const [incluirClientes, setIncluirClientes] = useState(true);
+  const [incluirEspeciales, setIncluirEspeciales] = useState(true);
   const [categoria, setCategoria] = useState<CategoriaReporteInsumos>("INSUMOS");
 
   // Búsqueda avanzada: un día o un rango de fechas, y productos.
@@ -116,9 +118,9 @@ export function ReporteParametrosModal({
   const mostrarCategoria = tipoPedido === "INSUMOS";
   const esVerdura = mostrarCategoria && categoria === "VERDURA";
   const sinMuelleElegido = mostrarMuelles && !todosLosMuelles && muellesSeleccionados.length === 0;
-  const sinTipoElegido = mostrarTipos && !incluirTiendas && !incluirClientes;
-  // La división es de las tiendas: sin pedidos de tiendas no aplica.
-  const mostrarDivisionAhora = mostrarDivision && (!mostrarTipos || incluirTiendas);
+  const sinTipoElegido = mostrarTipos && !incluirTiendas && !incluirClientes && !incluirEspeciales;
+  // La división es de las tiendas (los especiales también son de una tienda): sin ninguno de los dos no aplica.
+  const mostrarDivisionAhora = mostrarDivision && (!mostrarTipos || incluirTiendas || incluirEspeciales);
 
   // Tipo con el que se piden los productos: en insumos depende de la categoría
   const tipoProductos = tipoPedido === "INSUMOS" ? categoria : tipoPedido;
@@ -211,7 +213,7 @@ export function ReporteParametrosModal({
       categoria: mostrarCategoria ? categoria : undefined,
       muelles: mostrarMuelles && !todosLosMuelles ? muellesSeleccionados : [],
       formato,
-      ...(mostrarTipos ? { incluirTiendas, incluirClientes } : {}),
+      ...(mostrarTipos ? { incluirTiendas, incluirClientes, incluirEspeciales } : {}),
     };
 
     if (!avanzada) {
@@ -250,6 +252,10 @@ export function ReporteParametrosModal({
                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
                   <input type="checkbox" checked={incluirTiendas} onChange={(e) => setIncluirTiendas(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />
                   Pedidos de tiendas
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                  <input type="checkbox" checked={incluirEspeciales} onChange={(e) => setIncluirEspeciales(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />
+                  Pedidos especiales
                 </label>
                 <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
                   <input type="checkbox" checked={incluirClientes} onChange={(e) => setIncluirClientes(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />

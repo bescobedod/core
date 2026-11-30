@@ -9,6 +9,7 @@ import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { cambiarFechaRequeridaPedido } from "../api/PedidoPosApi";
 import { cambiarFechaRequeridaArtesano } from "../api/PedidoArtesanoRutaApi";
+import { cambiarFechaPedidoEspecial } from "../api/PedidoEspecialApi";
 
 // Cambio de fecha de entrega de un pedido, compartido por las vistas de
 // Pedidos de Pollo y de Insumos. El backend vuelve a validar todo; esto solo
@@ -31,6 +32,8 @@ export interface PedidoCambioFecha {
   soloJuevesViernes?: boolean;
   // Pedido de un cliente externo (pollo artesano): usa su propio servicio.
   esCliente?: boolean;
+  // Pedido especial (vendor PE AVICOLA) dentro de Pedidos de Pollo: usa su propio servicio.
+  esEspecial?: boolean;
 }
 
 function fechaDdMmAaaa(fechaIso: string) {
@@ -95,9 +98,13 @@ export function CambiarFechaPedidoModal({ pedido, onClose, onActualizado }: Camb
     setGuardando(true);
 
     try {
+      // Clientes de pollo artesano y pedidos especiales usan su propio servicio;
+      // los demás, el de pedidos POS (Pollo e Insumos).
       const r = pedido.esCliente
         ? await cambiarFechaRequeridaArtesano(pedido.pedido_id, nuevaFecha)
-        : await cambiarFechaRequeridaPedido(pedido.pedido_id, nuevaFecha);
+        : pedido.esEspecial
+          ? await cambiarFechaPedidoEspecial(pedido.pedido_id, nuevaFecha)
+          : await cambiarFechaRequeridaPedido(pedido.pedido_id, nuevaFecha);
       setResultado({
         ok: true,
         mensaje: `El pedido ${r.numero_pedido} ahora se entrega el ${fechaDdMmAaaa(r.fecha_requerida)}.`,

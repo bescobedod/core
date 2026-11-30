@@ -12,7 +12,7 @@ export interface LineaAsignacionFifo {
   ajustado_manual: boolean;
   // Clientes de pollo artesano: unidades de SAP por unidad del pedido y marca de origen. Las tiendas no lo traen (factor 1).
   factor?: number;
-  origen?: "TIENDA" | "CLIENTE";
+  origen?: "TIENDA" | "CLIENTE" | "ESPECIAL";
 }
 
 export interface GrupoArticuloFifo {

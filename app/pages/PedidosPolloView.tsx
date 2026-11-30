@@ -22,6 +22,7 @@ import {
   Send,
   FileText,
   QrCode,
+  Star,
 } from "lucide-react";
 import { format, addDays } from "date-fns";
 import { Button } from "../ui/button";
@@ -39,7 +40,11 @@ import {
   trasladarPilotoIntegrado,
   esCliente,
   clientePendiente,
+  esEspecial,
+  especialPendiente,
 } from "../api/PedidosPolloIntegradoApi";
+import { getResumenRutasEspecial } from "../api/PedidoEspecialApi";
+import { ComentarioPedido } from "./PedidoEspecialComun";
 import { rechazarPedidoRutaArtesano, getResumenRutasArtesano, previsualizarReporteDetalleArtesano, descargarExcelReporteDetalleArtesano, ClienteRutaArtesano } from "../api/PedidoArtesanoRutaApi";
 import { CancelarPedidoModal, BotonCancelarPedido, PedidoCancelacion } from "./CancelarPedidoModal";
 import { RechazarModal as RechazarClienteModal } from "./ComponentesEnvioArtesano";
@@ -121,7 +126,7 @@ interface TicketPreviewModalProps {
   onFirmar: () => void;
 }
 
-function TicketPreviewModal({ ticketUrl, puedeFirmar, firmando, firmado, error, onClose, onFirmar }: TicketPreviewModalProps) {
+export function TicketPreviewModal({ ticketUrl, puedeFirmar, firmando, firmado, error, onClose, onFirmar }: TicketPreviewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -169,7 +174,7 @@ interface ResumenRutaPreviewModalProps {
   titulo?: string;
 }
 
-function ResumenRutaPreviewModal({ url, onClose, titulo = "Resumen de ruta" }: ResumenRutaPreviewModalProps) {
+export function ResumenRutaPreviewModal({ url, onClose, titulo = "Resumen de ruta" }: ResumenRutaPreviewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -197,6 +202,8 @@ export function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: Compara
   for (const tienda of ruta.tiendas) {
     // Los clientes que ya salieron o se entregaron no se vuelven a asignar.
     if (esCliente(tienda) && !clientePendiente(tienda)) continue;
+    // Igual con los pedidos especiales que ya se enviaron a SAP.
+    if (esEspecial(tienda) && !especialPendiente(tienda)) continue;
 
     for (const item of tienda.items) {
       if (!item.codigo_producto) continue;
@@ -408,12 +415,14 @@ export function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos,
   );
 }
 
-// "3 tiendas · 2 clientes". Sin clientes queda como siempre ("3 tiendas encontradas").
+// "3 tiendas · 2 especiales · 2 clientes". Sin clientes ni especiales queda como siempre ("3 tiendas encontradas").
 function textoConteo(tiendas: PedidoPosTienda[], sufijo = ""): string {
   const clientes = tiendas.filter(esCliente).length;
-  const nTiendas = tiendas.length - clientes;
+  const especiales = tiendas.filter(esEspecial).length;
+  const nTiendas = tiendas.length - clientes - especiales;
   const partes = [`${nTiendas} tienda${nTiendas !== 1 ? "s" : ""}`];
 
+  if (especiales > 0) partes.push(`${especiales} especial${especiales !== 1 ? "es" : ""}`);
   if (clientes > 0) partes.push(`${clientes} cliente${clientes !== 1 ? "s" : ""}`);
 
   return sufijo ? `${partes.join(" · ")} ${sufijo}` : partes.join(" · ");
@@ -428,6 +437,15 @@ function EtiquetaCliente() {
   );
 }
 
+// Distintivo de los pedidos especiales (vendor PE AVICOLA, ya autorizados) entre las tiendas.
+function EtiquetaEspecial() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 shrink-0">
+      <Star size={10} /> Especial
+    </span>
+  );
+}
+
 function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
   tienda: PedidoPosTienda;
   onCambiarFecha?: (pedido: PedidoCambioFecha) => void;
@@ -436,6 +454,7 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
 }) {
   const [open, setOpen] = useState(false);
   const cliente = esCliente(tienda);
+  const especial = esEspecial(tienda);
 
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -449,6 +468,7 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
         <span className="text-sm text-gray-700 flex-1 min-w-0 flex items-center gap-2">
           <span className="truncate">{tienda.nombre_tienda || tienda.codigo_tienda || "Tienda sin identificar"}</span>
           {cliente && <EtiquetaCliente />}
+          {especial && <EtiquetaEspecial />}
           {cliente && tienda.nombre_tienda_referencia && (
             <span className="text-xs text-gray-400 truncate hidden sm:inline">Tienda ref.: {tienda.nombre_tienda_referencia}</span>
           )}
@@ -488,6 +508,8 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
                       // Un cliente "creado" se muestra como Recibido, igual que en las tiendas.
                       estado: cliente ? (tienda.estado_origen === "CREADO" ? "RECIBIDO" : tienda.estado_origen || tienda.estado) : tienda.estado,
                       esCliente: cliente,
+                      esEspecial: especial,
+                      etiqueta: especial ? "Pedido especial" : undefined,
                     }}
                     onClick={onCambiarFecha}
                   />
@@ -499,6 +521,8 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
                       numero_pedido: tienda.numero_pedido,
                       nombre_tienda: tienda.nombre_tienda || tienda.codigo_tienda,
                       estado: tienda.estado,
+                      esEspecial: especial,
+                      etiqueta: especial ? "Pedido especial" : undefined,
                     }}
                     onClick={onCancelar}
                   />
@@ -514,6 +538,11 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
                     Rechazar pedido
                   </button>
                 )}
+              </div>
+            )}
+            {especial && (
+              <div className="px-3 pt-3">
+                <ComentarioPedido comentario={tienda.comentario ?? null} />
               </div>
             )}
             <div className="space-y-1.5 px-3 py-3">
@@ -544,9 +573,11 @@ interface ComparativoStockModalProps {
   comparativo: ComparativoStockItem[];
   fecha: string;
   onClose: () => void;
+  // Pedidos Especiales reutiliza este modal con su propio título.
+  titulo?: string;
 }
 
-export function ComparativoStockModal({ comparativo, fecha, onClose }: ComparativoStockModalProps) {
+export function ComparativoStockModal({ comparativo, fecha, onClose, titulo = "Comparativo de stock — Pollo" }: ComparativoStockModalProps) {
   const resumen = useMemo(() => {
     let ok = 0, parcial = 0, sinStock = 0, noEncontrado = 0;
     comparativo.forEach(item => {
@@ -564,7 +595,7 @@ export function ComparativoStockModal({ comparativo, fecha, onClose }: Comparati
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
           <div>
-            <h3 className="text-base font-semibold text-gray-900">Comparativo de stock — Pollo</h3>
+            <h3 className="text-base font-semibold text-gray-900">{titulo}</h3>
             <p className="text-xs text-gray-500 mt-0.5">Fecha requerida: {fecha}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
@@ -694,6 +725,7 @@ export function AsignacionFifoModal({ grupos, fecha, guardando, error, onClose, 
                           <p className="text-sm text-gray-700 truncate flex items-center gap-1.5">
                             <span className="truncate">{linea.nombre_tienda}</span>
                             {linea.origen === "CLIENTE" && <EtiquetaCliente />}
+                            {linea.origen === "ESPECIAL" && <EtiquetaEspecial />}
                           </p>
                           <p className="text-xs text-gray-400">
                             {linea.numero_pedido} · {linea.fecha_pedido} {linea.hora_pedido}
@@ -767,6 +799,8 @@ function PedidosPolloViewCompleta() {
   const [avisoClientes, setAvisoClientes] = useState<string | null>(null);
   // Clientes externos con pedido por ruta en la fecha elegida, para el selector de ruta.
   const [clientesPorRuta, setClientesPorRuta] = useState<Map<string, number>>(new Map());
+  // Pedidos especiales autorizados por ruta en la fecha elegida, para el selector de ruta.
+  const [especialesPorRuta, setEspecialesPorRuta] = useState<Map<string, number>>(new Map());
 
   const [rutaActual, setRutaActual] = useState<RutaPollo | null>(null);
   const [pedidoRuta, setPedidoRuta] = useState<PedidoPosRuta | null>(null);
@@ -855,6 +889,7 @@ function PedidosPolloViewCompleta() {
   // de la ruta esté ya confirmado como recibido por la tienda.
   const handleTrasladarPiloto = async () => {
     if (!trasladoPilotoId || !trasladoCamionId || !rutaElegidaId || !fechaElegida) return;
+    if (!window.confirm("Este cambio de piloto y camión aplica a TODA la ruta en esta fecha: pedidos normales y pedidos especiales. ¿Continuar?")) return;
 
     setTrasladoGuardando(true);
     setTrasladoError(null);
@@ -991,6 +1026,15 @@ function PedidosPolloViewCompleta() {
       })
       .catch(() => {
         if (vigente) setClientesPorRuta(new Map());
+      });
+
+    // Y cuántos pedidos especiales autorizados lleva cada ruta.
+    getResumenRutasEspecial(fechaElegida)
+      .then((rutas) => {
+        if (vigente) setEspecialesPorRuta(new Map(rutas.filter((r) => r.total > 0).map((r) => [r.ruta_id, r.total])));
+      })
+      .catch(() => {
+        if (vigente) setEspecialesPorRuta(new Map());
       });
 
     return () => {
@@ -1296,8 +1340,9 @@ function PedidosPolloViewCompleta() {
       const esRango = !!parametros.fechaHasta && parametros.fechaHasta > fechaReporte;
       const incluirTiendas = parametros.incluirTiendas ?? true;
       const incluirClientes = parametros.incluirClientes ?? false;
+      const incluirEspeciales = parametros.incluirEspeciales ?? false;
 
-      if (!incluirTiendas && incluirClientes) {
+      if (!incluirTiendas && !incluirEspeciales && incluirClientes) {
         // Solo clientes externos: el reporte de pollo artesano.
         const opcionesClientes = { fechaHasta: parametros.fechaHasta, productos: parametros.productos, muelles: parametros.muelles };
 
@@ -1310,13 +1355,15 @@ function PedidosPolloViewCompleta() {
           setShowReporteModal(true);
         }
       } else {
-        // Tiendas, o tiendas y clientes juntos (incluirClientes) con el formato de siempre.
+        // Tiendas, especiales y clientes (los que se hayan elegido) con el formato de siempre.
         const opciones = {
           division: parametros.division,
           muelles: parametros.muelles,
           fechaHasta: parametros.fechaHasta,
           productos: parametros.productos,
           incluirClientes,
+          incluirEspeciales,
+          incluirTiendas,
         };
 
         if (parametros.formato === "excel") {
@@ -1345,9 +1392,9 @@ function PedidosPolloViewCompleta() {
 
     try {
       if (formato === "excel") {
-        await descargarExcelReporteEnTransitoPollo(undefined, true);
+        await descargarExcelReporteEnTransitoPollo(undefined, true, true);
       } else {
-        const url = await previsualizarReporteEnTransitoPollo(undefined, true);
+        const url = await previsualizarReporteEnTransitoPollo(undefined, true, true);
         setReporteTitulo("Pedidos en Tránsito — Pollo");
         setReporteUrl(url);
         setShowReporteModal(true);
@@ -1497,7 +1544,7 @@ function PedidosPolloViewCompleta() {
                 <option value="">Seleccionar ruta…</option>
                 {rutasDisponibles.map(r => (
                   <option key={r.id} value={r.id}>
-                    {r.nombre_ruta} ({r.total_tiendas} tiendas{clientesPorRuta.get(r.id) ? ` · ${clientesPorRuta.get(r.id)} cliente${clientesPorRuta.get(r.id) !== 1 ? "s" : ""}` : ""})
+                    {r.nombre_ruta} ({r.total_tiendas} tiendas{especialesPorRuta.get(r.id) ? ` · ${especialesPorRuta.get(r.id)} especial${especialesPorRuta.get(r.id) !== 1 ? "es" : ""}` : ""}{clientesPorRuta.get(r.id) ? ` · ${clientesPorRuta.get(r.id)} cliente${clientesPorRuta.get(r.id) !== 1 ? "s" : ""}` : ""})
                   </option>
                 ))}
               </select>
@@ -1602,6 +1649,11 @@ function PedidosPolloViewCompleta() {
                     <div className="mt-3 p-3 border border-yellow-600 rounded-lg bg-amber-50/50 space-y-2">
                       <p className="text-xs font-medium text-amber-700">
                         Cambia el piloto/camión de este envío en tránsito, sin alterar nada más.
+                      </p>
+                      <p className="text-xs text-amber-800 bg-amber-100/70 border border-amber-200 rounded-md px-2.5 py-1.5 flex items-start gap-1.5">
+                        <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                        Es el mismo camión de la ruta: el cambio aplica a todos los pedidos de esta ruta y fecha, tanto los pedidos
+                        normales como los pedidos especiales.
                       </p>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <div className="flex-1 min-w-0">

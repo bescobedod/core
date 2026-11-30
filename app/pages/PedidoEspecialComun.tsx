@@ -5,28 +5,35 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
+  AlertCircle,
+  Ban,
   Clock,
   MessageSquare,
   PackageCheck,
+  Truck,
   X as XIcon,
   XCircle,
 } from "lucide-react";
 import { EstadoPedidoEspecial, Paginacion } from "../types/PedidoEspecialModel";
 
-// Mismos chips (forma, tamaño e íconos) que EstadoPedidoBadge de las vistas de
-// pedidos de Pollo e Insumos.
+// Mismos chips (forma, tamaño, colores e íconos) que EstadoPedidoBadge de la
+// vista de Pedidos de Pollo; los especiales siguen su mismo flujo una vez
+// autorizados (Autorizado = Recibido).
 export const ESTADO_ESPECIAL_CFG: Record<EstadoPedidoEspecial, { label: string; chip: string; icon: ReactNode }> = {
   PENDIENTE_APROBACION: { label: "Pendiente", chip: "bg-amber-50 text-amber-700 border-amber-200", icon: <Clock size={12} /> },
   RECHAZADO: { label: "Rechazado", chip: "bg-red-50 text-red-700 border-red-200", icon: <XCircle size={12} /> },
-  AUTORIZADO: { label: "Autorizado", chip: "bg-blue-50 text-blue-700 border-blue-200", icon: <CheckCircle2 size={12} /> },
-  EN_PREPARACION: { label: "En preparación", chip: "bg-orange-50 text-orange-700 border-orange-200", icon: <ClipboardList size={12} /> },
-  LISTO_PARA_RECOGER: { label: "Listo para recoger", chip: "bg-green-50 text-green-700 border-green-200", icon: <PackageCheck size={12} /> },
-  ENTREGADO: { label: "Entregado", chip: "bg-gray-100 text-gray-600 border-gray-200", icon: <CheckCircle2 size={12} /> },
+  RECIBIDO: { label: "Recibido", chip: "bg-gray-100 text-gray-600 border-gray-200", icon: <CheckCircle2 size={12} /> },
+  VALIDADO: { label: "Validado", chip: "bg-amber-50 text-amber-700 border-amber-200", icon: <CheckCircle2 size={12} /> },
+  ERROR_ENVIO_SAP: { label: "Error al enviar", chip: "bg-red-50 text-red-700 border-red-200", icon: <XCircle size={12} /> },
+  EN_TRANSITO: { label: "En tránsito", chip: "bg-green-50 text-green-700 border-green-200", icon: <Truck size={12} /> },
+  ENTREGADO: { label: "Entregado", chip: "bg-green-50 text-green-700 border-green-200", icon: <PackageCheck size={12} /> },
+  ENTREGADO_PARCIAL: { label: "Entregado parcial", chip: "bg-orange-50 text-orange-700 border-orange-200", icon: <PackageCheck size={12} /> },
+  CANCELADO: { label: "Cancelado", chip: "bg-gray-100 text-gray-500 border-gray-200", icon: <Ban size={12} /> },
 };
 
 export function EstadoEspecialBadge({ estado }: { estado: EstadoPedidoEspecial }) {
-  const cfg = ESTADO_ESPECIAL_CFG[estado];
+  // Un estado que la vista no conoce se muestra tal cual, sin romper la tarjeta.
+  const cfg = ESTADO_ESPECIAL_CFG[estado] ?? { label: estado, chip: "bg-gray-100 text-gray-500 border-gray-200", icon: <AlertCircle size={12} /> };
 
   return (
     <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${cfg.chip}`}>

@@ -1,12 +1,19 @@
+import { PedidoPosRuta, PedidoPosTienda } from "./PedidoPosModel";
+
 // ---- Pedidos especiales (vienen de Simphony con el vendor PE AVICOLA) ----
 
 export type EstadoPedidoEspecial =
+  // Autorización
   | "PENDIENTE_APROBACION"
   | "RECHAZADO"
-  | "AUTORIZADO"
-  | "EN_PREPARACION"
-  | "LISTO_PARA_RECOGER"
-  | "ENTREGADO";
+  // Ya autorizado: mismo flujo que Pollo (RECIBIDO = autorizado).
+  | "RECIBIDO"
+  | "VALIDADO"
+  | "ERROR_ENVIO_SAP"
+  | "EN_TRANSITO"
+  | "ENTREGADO"
+  | "ENTREGADO_PARCIAL"
+  | "CANCELADO";
 
 export interface PedidoEspecialItem {
   id: string;
@@ -24,14 +31,37 @@ export interface PedidoEspecial {
   nombre_tienda: string;
   division: "1" | "2" | null;
   fecha_pedido: string;
+  hora_pedido: string;
   fecha_requerida: string;
   estado: EstadoPedidoEspecial;
-  // Aún no está definido de dónde viene en el .txt.
+  // Ruta de pollo de la tienda (null si la tienda no tiene ruta vigente).
+  ruta_id: string | null;
+  nombre_ruta: string | null;
+  sap_docnum: number | null;
+  // Campo «Información» del .txt de Simphony (supuesto, sin confirmar).
   comentario: string | null;
   motivo_rechazo: string | null;
   autorizado_por: string | null;
   fecha_autorizacion: string | null;
   items: PedidoEspecialItem[];
+}
+
+// Despacho por ruta: misma forma que una ruta/tienda de Pedidos de Pollo
+// (getPedidosPos), más el comentario del pedido.
+export interface TiendaEspecialRuta extends PedidoPosTienda {
+  comentario: string | null;
+}
+
+export interface RutaEspecial extends PedidoPosRuta {
+  tiendas: TiendaEspecialRuta[];
+}
+
+export interface ResumenRutaEspecial {
+  ruta_id: string;
+  total: number;
+  por_validar: number;
+  validados: number;
+  enviados: number;
 }
 
 export interface Paginacion {
@@ -53,16 +83,6 @@ export interface FiltrosPedidosEspeciales {
   page?: number;
 }
 
-export interface ItemStockEspecial {
-  codigo_producto: string;
-  stock_disponible: number;
-  encontrado_en_sap: boolean;
-}
-
-export interface AsignacionEspecial {
-  item_id: string;
-  cantidad_asignada: number;
-}
 
 // ---- Pedidos de pollo artesano (se crean en Core) ----
 

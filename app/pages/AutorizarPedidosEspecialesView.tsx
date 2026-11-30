@@ -13,6 +13,8 @@ import {
   X as XIcon,
   Filter,
   Inbox,
+  Search,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -35,7 +37,12 @@ const FILTROS_ESTADO: { id: string; label: string; estados?: EstadoPedidoEspecia
   { id: "todos", label: "Todos" },
   { id: "pendientes", label: "Pendientes", estados: ["PENDIENTE_APROBACION"] },
   { id: "rechazados", label: "Rechazados", estados: ["RECHAZADO"] },
-  { id: "autorizados", label: "Autorizados", estados: ["AUTORIZADO", "EN_PREPARACION", "LISTO_PARA_RECOGER", "ENTREGADO"] },
+  // Autorizado = RECIBIDO en adelante (mismo flujo que Pollo).
+  {
+    id: "autorizados",
+    label: "Autorizados",
+    estados: ["RECIBIDO", "VALIDADO", "ERROR_ENVIO_SAP", "EN_TRANSITO", "ENTREGADO", "ENTREGADO_PARCIAL", "CANCELADO"],
+  },
 ];
 
 interface FiltrosBusqueda {
@@ -76,8 +83,14 @@ function AccionModal({
         {tipo === "autorizar" ? (
           <>
             <p className="text-sm text-gray-700">
-              El pedido pasará a <strong>Autorizado</strong> y podrá procesarse en la vista de despacho.
+              El pedido pasará a <strong>Recibido</strong> y entrará a su ruta de pollo para validarse y despacharse.
             </p>
+            {!pedido.nombre_ruta && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                La tienda no tiene ruta de pollo asignada. Al autorizar se vuelve a buscar; si sigue sin ruta, el pedido no aparecerá
+                en ninguna hasta que se le asigne una a la tienda.
+              </p>
+            )}
             {cambios.length > 0 && (
               <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 text-xs text-amber-800 space-y-1">
                 <p className="font-medium">Cantidades que cambiaste:</p>
@@ -112,7 +125,7 @@ function AccionModal({
         <Button
           onClick={() => onConfirmar(motivo.trim())}
           disabled={procesando || motivoInvalido}
-          variant={tipo === "autorizar" ? "success" : "destructive"}
+          variant={tipo === "autorizar" ? "success" : "danger"}
           size="sm"
         >
           {procesando && <Loader2 size={14} className="animate-spin mr-1.5" />}
@@ -173,6 +186,9 @@ function TarjetaPedido({
                 Entrega: <span className="font-medium text-gray-700">{formatearFechaCorta(pedido.fecha_requerida)}</span>
               </span>
               {pedido.division && <span>División {pedido.division}</span>}
+              <span>
+                Ruta: <span className="font-medium text-gray-700">{pedido.nombre_ruta || "Sin ruta"}</span>
+              </span>
               <span className="sm:hidden">{pedido.items.length} ítems</span>
             </div>
 
@@ -237,7 +253,11 @@ function TarjetaPedido({
                     </p>
                   )}
                   <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-1">
-                    <Button onClick={() => onAccion("rechazar", pedido, cantidades)} variant="destructive" size="sm" className="w-full sm:w-auto">
+                    <Button
+                    onClick={() => onAccion("rechazar", pedido, cantidades)}
+                    variant="danger"
+                    size="sm"
+                    >
                       <XIcon size={14} className="mr-1" />
                       Rechazar
                     </Button>
@@ -390,7 +410,12 @@ export function AutorizarPedidosEspecialesView() {
 
       {aviso && <BannerMensaje tipo="ok" texto={aviso} onCerrar={() => setAviso(null)} />}
 
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-4 mb-6">
+      {/* Filtros y resultados en una sola tarjeta, como en Pedidos de Pollo e Insumos. */}
+      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-5">
+        <h3 className="text-sm font-medium text-gray-800 mb-4 flex items-center gap-1.5">
+          <Search size={15} className="text-gray-400" /> Elige los pedidos a revisar
+        </h3>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <div>
             <Label className="text-xs text-gray-700 mb-1.5 block">Estado</Label>
@@ -436,7 +461,7 @@ export function AutorizarPedidosEspecialesView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
           <Button
             onClick={handleBuscar}
             disabled={cargando || fechasInvertidas || faltaFecha}
@@ -460,44 +485,50 @@ export function AutorizarPedidosEspecialesView() {
           {fechasInvertidas && <p className="text-xs text-red-600">La fecha inicial no puede ser mayor que la final.</p>}
           {faltaFecha && !fechasInvertidas && <p className="text-xs text-amber-600">Elige la fecha para poder buscar.</p>}
         </div>
+
+        {error && (
+          <p className="text-xs text-red-600 mb-3 flex items-center gap-1">
+            <AlertCircle size={12} /> {error}
+          </p>
+        )}
+
+        {cargando ? (
+          <div className="flex items-center justify-center gap-2 text-sm text-gray-400 py-8">
+            <Loader2 size={18} className="animate-spin" /> Cargando pedidos…
+          </div>
+        ) : !yaBusco ? (
+          <p className="text-xs text-gray-400">Elige el estado y la fecha, y presiona Buscar para ver los pedidos.</p>
+        ) : pedidos.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center border border-gray-100 rounded-xl">
+            <Inbox size={22} className="text-gray-300 mb-2" />
+            <p className="text-sm text-gray-400">No hay pedidos con esos filtros.</p>
+          </div>
+        ) : (
+          <div className="mb-2">
+            <p className="text-xs text-gray-400 mb-2">
+              {paginacion.total} pedido{paginacion.total !== 1 ? "s" : ""} encontrado{paginacion.total !== 1 ? "s" : ""}
+            </p>
+            <div className="space-y-2">
+              {pedidos.map((pedido) => (
+                <TarjetaPedido
+                  key={pedido.id}
+                  pedido={pedido}
+                  onAccion={(tipo, p, cantidades) => {
+                    setErrorAccion(null);
+                    setAccion({ tipo, pedido: p, cantidades });
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        <ControlesPaginacion
+          paginacion={paginacion}
+          cargando={cargando}
+          onCambiar={(pagina) => cargar(pagina, aplicados)}
+        />
       </div>
-
-      {error && <BannerMensaje tipo="error" texto={error} />}
-
-      {cargando ? (
-        <div className="flex items-center justify-center gap-2 text-sm text-gray-400 py-14">
-          <Loader2 size={18} className="animate-spin" /> Cargando pedidos…
-        </div>
-      ) : !yaBusco ? (
-        <div className="flex flex-col items-center justify-center py-14 text-center">
-          <Inbox size={24} className="text-gray-300 mb-2" />
-          <p className="text-sm text-gray-400">Elige el estado y la fecha, y presiona Buscar para ver los pedidos.</p>
-        </div>
-      ) : pedidos.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-14 text-center">
-          <Inbox size={24} className="text-gray-300 mb-2" />
-          <p className="text-sm text-gray-400">No hay pedidos con esos filtros.</p>
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {pedidos.map((pedido) => (
-            <TarjetaPedido
-              key={pedido.id}
-              pedido={pedido}
-              onAccion={(tipo, p, cantidades) => {
-                setErrorAccion(null);
-                setAccion({ tipo, pedido: p, cantidades });
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      <ControlesPaginacion
-        paginacion={paginacion}
-        cargando={cargando}
-        onCambiar={(pagina) => cargar(pagina, aplicados)}
-      />
 
       {accion && (
         <AccionModal
