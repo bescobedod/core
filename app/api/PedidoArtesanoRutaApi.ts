@@ -1,6 +1,7 @@
 import { authFetch } from "../utils/auth-fetch";
 import { PedidoPosRuta, PedidoPosTienda } from "../types/PedidoPosModel";
 import { ComparativoStockPolloResponse } from "../types/StockModel";
+import { PedidoArtesano } from "../types/PedidoEspecialModel";
 
 // Misma forma que los pedidos de tienda; el cliente va donde iría la tienda.
 export interface ClienteRutaArtesano extends PedidoPosTienda {
@@ -189,4 +190,14 @@ export async function cambiarFechaRequeridaArtesano(
     await authFetch("/pedidoArtesano/cambiarFechaRequerida", { method: "POST", body: JSON.stringify({ id: pedidoId, fecha_requerida: fechaRequerida }) }),
     "Error al cambiar la fecha de entrega"
   );
+}
+
+// Rechaza un pedido de cliente desde Pedidos de Pollo (solo creado).
+export async function rechazarPedidoRutaArtesano(pedidoId: string, motivo: string): Promise<PedidoArtesano> {
+  const data = await leer<{ pedido: PedidoArtesano }>(
+    await authFetch("/pedidoArtesano/rechazarPedidoRuta", { method: "POST", body: JSON.stringify({ id: pedidoId, motivo }) }),
+    "Error al rechazar el pedido"
+  );
+
+  return data.pedido;
 }

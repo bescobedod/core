@@ -136,7 +136,7 @@ function DepositoModal({
       deshabilitarCierre={guardando}
       onClose={onClose}
     >
-      <div className="px-6 py-4 space-y-3">
+      <div className="px-6 py-4 space-y-3 overflow-y-auto min-h-0">
         {!deposito && pedido.saldo !== null && pedido.saldo > 0 && (
           <p className="text-sm text-gray-700">
             Saldo pendiente: <span className="font-semibold">{formatearQuetzales(pedido.saldo)}</span>
@@ -145,7 +145,7 @@ function DepositoModal({
         <CamposDeposito form={form} onChange={(cambios) => setForm((prev) => ({ ...prev, ...cambios }))} porCubrir={porCubrir} />
         {error && <BannerMensaje tipo="error" texto={error} />}
       </div>
-      <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2">
+      <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2 shrink-0">
         <Button onClick={onClose} disabled={guardando} variant="outline" size="sm">
           Cancelar
         </Button>

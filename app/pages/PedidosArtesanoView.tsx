@@ -214,7 +214,7 @@ function CompletarPagoModal({
       deshabilitarCierre={guardando}
       onClose={onClose}
     >
-      <div className="px-6 py-4 space-y-3">
+      <div className="px-6 py-4 space-y-3 overflow-y-auto min-h-0">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {(["DEPOSITO", "PLANILLA"] as const).map((opcion) => (
             <button
@@ -238,7 +238,7 @@ function CompletarPagoModal({
 
         {error && <BannerMensaje tipo="error" texto={error} />}
       </div>
-      <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2">
+      <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2 shrink-0">
         <Button onClick={onClose} disabled={guardando} variant="outline" size="sm">
           Cancelar
         </Button>
@@ -321,13 +321,17 @@ function TarjetaArtesano({
         <span className="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
           <User size={14} className="text-gray-500" />
         </span>
-        <span className="text-sm text-gray-700 flex-1 min-w-0 truncate">{pedido.cliente_nombre}</span>
-        <span className="text-xs text-gray-400 shrink-0 hidden sm:inline">
-          {pedido.serie} {pedido.numero_pedido}
+        <span className="flex-1 min-w-0 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="text-sm text-gray-700 sm:flex-1 min-w-0 break-words sm:truncate">{pedido.cliente_nombre}</span>
+          <span className="text-xs text-gray-400 shrink-0 hidden sm:inline">
+            {pedido.serie} {pedido.numero_pedido}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 sm:gap-3 sm:shrink-0">
+            <EtiquetaEstado estado={pedido.estado} />
+            <EtiquetaPago pedido={pedido} />
+          </span>
+          <span className="text-xs text-gray-400 shrink-0 hidden sm:inline">{pedido.items.length} ítems</span>
         </span>
-        <EtiquetaEstado estado={pedido.estado} />
-        <EtiquetaPago pedido={pedido} />
-        <span className="text-xs text-gray-400 shrink-0 hidden sm:inline">{pedido.items.length} ítems</span>
         {abierta ? <ChevronUp size={15} className="text-gray-400 shrink-0" /> : <ChevronDown size={15} className="text-gray-400 shrink-0" />}
       </button>
       <AnimatePresence>
@@ -427,7 +431,7 @@ function TarjetaArtesano({
               {errorPdf && <p className="text-xs text-red-600">{errorPdf}</p>}
 
               {((pedido.estado === "CREADO" && onEditar) || puedeImprimir || (puedeCompletarPago && pedido.condicion_pago === "PENDIENTE" && pedido.estado !== "RECHAZADO" && pedido.estado !== "CANCELADO")) && (
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-end gap-2">
                   {pedido.estado === "CREADO" && onEditar && (
                     <Button onClick={() => onEditar(pedido)} variant="outline" size="sm">
                       <Pencil size={14} className="mr-1.5" />
@@ -763,7 +767,7 @@ function BuscarPedidos({
         </div>
         {fechasInvertidas && <p className="text-xs text-red-600 mt-2">La fecha inicial no puede ser mayor que la final.</p>}
 
-        <div className="flex gap-2 mt-3">
+        <div className="grid grid-cols-2 gap-2 mt-3 sm:flex sm:flex-wrap">
           <Button onClick={handleBuscar} disabled={buscando || fechasInvertidas} size="sm" variant="submit">
             {buscando ? <Loader2 size={14} className="animate-spin mr-1.5" /> : <Search size={14} className="mr-1.5" />}
             Buscar
@@ -1066,7 +1070,7 @@ function NuevoPedido({
               placeholder="Seleccione una ruta"
               searchPlaceholder="Buscar ruta por nombre..."
               emptyMessage="No se encontraron rutas"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal text-left"
             />
           </div>
           <div className="sm:col-span-2">
@@ -1094,7 +1098,7 @@ function NuevoPedido({
               }
               searchPlaceholder="Buscar tienda por nombre..."
               emptyMessage="No se encontraron tiendas"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal text-left"
             />
             {errorTiendas && <p className="text-xs text-red-600 mt-1.5">{errorTiendas}</p>}
           </div>
@@ -1122,7 +1126,7 @@ function NuevoPedido({
               placeholder="Seleccione un cliente"
               searchPlaceholder="Buscar por nombre..."
               emptyMessage="No se encontraron clientes"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal text-left"
             />
           </div>
 
@@ -1176,8 +1180,8 @@ function NuevoPedido({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <div className="text-right min-w-[5.5rem]">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-3 gap-y-2 sm:shrink-0">
+                  <div className="text-right min-w-[5.5rem] mr-auto sm:mr-0 max-[359px]:w-full max-[359px]:flex max-[359px]:items-center max-[359px]:justify-between">
                     <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Subtotal</span>
                     <span className="h-9 flex items-center justify-end text-sm font-semibold text-gray-900">
                       {subtotal === null ? "—" : formatearQuetzales(subtotal)}
@@ -1249,7 +1253,7 @@ function NuevoPedido({
               placeholder="+ Agregar producto"
               searchPlaceholder="Buscar producto..."
               emptyMessage="No hay más productos"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal text-left"
             />
           </div>
         )}
@@ -1402,11 +1406,11 @@ export function PedidosArtesanoView() {
   }, []);
 
   return (
-    <div className="py-4 sm:py-6 lg:py-8 px-2 sm:px-4">
+    <div className="sm:py-6 lg:py-8 sm:px-4">
       <div className="w-full max-w-5xl mx-auto">
-        <div className="mb-6 bg-gradient-to-r from-[#2183AE] to-[#1a6a8f] rounded-2xl shadow-lg p-6 text-white">
+        <div className="mb-6 bg-gradient-to-r from-[#2183AE] to-[#1a6a8f] rounded-2xl shadow-lg p-4 sm:p-6 text-white">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm shrink-0">
               <Egg className="h-6 w-6 text-white" />
             </div>
             <div>
@@ -1416,10 +1420,10 @@ export function PedidosArtesanoView() {
           </div>
         </div>
 
-        <div className="flex gap-2 mb-6 bg-white border border-gray-200 rounded-xl p-1.5 shadow-sm w-fit">
+        <div className="flex gap-2 mb-6 bg-white border border-gray-200 rounded-xl p-1.5 shadow-sm w-full sm:w-fit">
           <button
             onClick={irABuscar}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
+            className={`flex-1 sm:flex-none justify-center px-2 sm:px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
               tab === "buscar" ? "bg-[#2183AE] text-white shadow" : "text-gray-600 hover:bg-gray-100"
             }`}
           >
@@ -1428,7 +1432,7 @@ export function PedidosArtesanoView() {
           {puedeCrear && (
             <button
               onClick={irACrear}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
+              className={`flex-1 sm:flex-none justify-center px-2 sm:px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                 tab === "crear" ? "bg-[#2183AE] text-white shadow" : "text-gray-600 hover:bg-gray-100"
               }`}
             >

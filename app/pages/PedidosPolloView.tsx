@@ -40,8 +40,9 @@ import {
   esCliente,
   clientePendiente,
 } from "../api/PedidosPolloIntegradoApi";
-import { getResumenRutasArtesano, previsualizarReporteDetalleArtesano, descargarExcelReporteDetalleArtesano } from "../api/PedidoArtesanoRutaApi";
+import { rechazarPedidoRutaArtesano, getResumenRutasArtesano, previsualizarReporteDetalleArtesano, descargarExcelReporteDetalleArtesano, ClienteRutaArtesano } from "../api/PedidoArtesanoRutaApi";
 import { CancelarPedidoModal, BotonCancelarPedido, PedidoCancelacion } from "./CancelarPedidoModal";
+import { RechazarModal as RechazarClienteModal } from "./ComponentesEnvioArtesano";
 import { SelectBuscable } from "../ui/select-buscable";
 import { getMapaSedes, MapaSedes } from "../api/SedeTransporteApi";
 import { gruposPilotos, gruposCamiones, SedeDespacho } from "./transporteOpciones";
@@ -427,10 +428,11 @@ function EtiquetaCliente() {
   );
 }
 
-function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
+function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
   tienda: PedidoPosTienda;
   onCambiarFecha?: (pedido: PedidoCambioFecha) => void;
   onCancelar?: (pedido: PedidoCancelacion) => void;
+  onRechazarCliente?: (pedido: PedidoPosTienda) => void;
 }) {
   const [open, setOpen] = useState(false);
   const cliente = esCliente(tienda);
@@ -471,7 +473,7 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
                 {tienda.direccion_entrega && <p>Dirección: <span className="font-medium text-gray-700">{tienda.direccion_entrega}</span></p>}
               </div>
             )}
-            {(onCambiarFecha || (onCancelar && !cliente)) && (
+            {(onCambiarFecha || (cliente ? onRechazarCliente : onCancelar)) && (
               <div className="flex items-center gap-2 px-6 pt-3 text-xs text-gray-500">
                 <span className="flex-1">
                   Entrega: <span className="font-medium text-gray-700">{tienda.fecha_requerida?.split("-").reverse().join("/")}</span>
@@ -500,6 +502,17 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
                     }}
                     onClick={onCancelar}
                   />
+                )}
+                {/* Un cliente "creado" (también sin stock) se muestra como Recibido y se puede rechazar. */}
+                {onRechazarCliente && cliente && tienda.estado_origen === "CREADO" && (
+                  <button
+                    type="button"
+                    onClick={() => onRechazarCliente(tienda)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+                  >
+                    <XCircle size={12} />
+                    Rechazar pedido
+                  </button>
                 )}
               </div>
             )}
@@ -816,6 +829,7 @@ function PedidosPolloViewCompleta() {
 
   const [pedidoCambioFecha, setPedidoCambioFecha] = useState<PedidoCambioFecha | null>(null);
   const [pedidoCancelacion, setPedidoCancelacion] = useState<PedidoCancelacion | null>(null);
+  const [clienteRechazo, setClienteRechazo] = useState<PedidoPosTienda | null>(null);
 
   // Sedes (muelles) del usuario: puede tener varias y elegir con cuál
   // trabajar. mapaSedes = a qué sede pertenece cada piloto/camión.
@@ -1646,7 +1660,7 @@ function PedidosPolloViewCompleta() {
               )}
               <div className="space-y-2">
                 {previewRuta.tiendas.map(tienda => (
-                  <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} />
+                  <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} onRechazarCliente={setClienteRechazo} />
                 ))}
               </div>
             </div>
@@ -1838,7 +1852,7 @@ function PedidosPolloViewCompleta() {
                 <p className="text-xs text-gray-400 mb-3">{textoConteo(pedidoRuta.tiendas)}</p>
                 <div className="space-y-2.5">
                   {pedidoRuta.tiendas.map(tienda => (
-                    <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} />
+                    <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} onRechazarCliente={setClienteRechazo} />
                   ))}
                 </div>
               </div>
@@ -1862,6 +1876,23 @@ function PedidosPolloViewCompleta() {
         onClose={() => setPedidoCancelacion(null)}
         onCancelado={handleRecargarTrasCambioFecha}
       />
+
+      {clienteRechazo && (
+        <RechazarClienteModal
+          pedido={{
+            id: clienteRechazo.pedido_id,
+            serie: (clienteRechazo as ClienteRutaArtesano).serie,
+            numero_pedido: clienteRechazo.numero_pedido,
+            cliente_nombre: clienteRechazo.nombre_tienda ?? "",
+          }}
+          rechazar={rechazarPedidoRutaArtesano}
+          onClose={() => setClienteRechazo(null)}
+          onRechazado={() => {
+            setClienteRechazo(null);
+            handleRecargarTrasCambioFecha();
+          }}
+        />
+      )}
 
       {showFifoModal && asignacionFifo && (
         <AsignacionFifoModal

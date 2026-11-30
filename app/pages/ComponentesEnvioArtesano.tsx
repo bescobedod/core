@@ -206,13 +206,15 @@ export function AjustarCantidadesModal({
   );
 }
 
-// Modal: rechazar
+// Modal: rechazar. Pedidos de Pollo pasa su propio servicio en "rechazar".
 export function RechazarModal({
   pedido,
+  rechazar = rechazarPedidoArtesano,
   onClose,
   onRechazado,
 }: {
-  pedido: PedidoArtesano;
+  pedido: Pick<PedidoArtesano, "id" | "serie" | "numero_pedido" | "cliente_nombre">;
+  rechazar?: (id: string, motivo: string) => Promise<PedidoArtesano>;
   onClose: () => void;
   onRechazado: (pedido: PedidoArtesano) => void;
 }) {
@@ -227,7 +229,7 @@ export function RechazarModal({
     setError(null);
 
     try {
-      onRechazado(await rechazarPedidoArtesano(pedido.id, motivo.trim()));
+      onRechazado(await rechazar(pedido.id, motivo.trim()));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al rechazar el pedido");
       setGuardando(false);
