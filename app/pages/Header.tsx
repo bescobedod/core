@@ -19,6 +19,9 @@ type View =
   | "inspecciones-camiones"
   | "reporte-pedidos-pollo"
   | "reporte-pedidos-insumo"
+  | "pedidos-especiales"
+  | "pedidos-artesano"
+  | "autorizar-pedidos-especiales"
   | "sede-transporte";
 
 interface HeaderProps {

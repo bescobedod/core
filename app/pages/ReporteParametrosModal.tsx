@@ -50,6 +50,10 @@ export interface ParametrosReporte {
   fechaDesde?: string;
   fechaHasta?: string;
   productos?: string[];
+  // Solo con mostrarTipos (Pedidos de Pollo): qué pedidos entran al reporte. Por defecto, los dos.
+  incluirTiendas?: boolean;
+  incluirClientes?: boolean;
+  incluirEspeciales?: boolean;
 }
 
 const MAX_DIAS_RANGO = 31;
@@ -67,6 +71,8 @@ interface ReporteParametrosModalProps {
   tipoPedido: "POLLO" | "INSUMOS";
   fecha: string;
   mostrarDivision: boolean;
+  // Pollo con clientes externos: permite elegir pedidos de tiendas, de clientes o ambos.
+  mostrarTipos?: boolean;
   cargando: boolean;
   error: string | null;
   onGenerar: (parametros: ParametrosReporte) => void;
@@ -80,6 +86,7 @@ export function ReporteParametrosModal({
   tipoPedido,
   fecha,
   mostrarDivision,
+  mostrarTipos = false,
   cargando,
   error,
   onGenerar,
@@ -89,6 +96,9 @@ export function ReporteParametrosModal({
   const [muellesSeleccionados, setMuellesSeleccionados] = useState<string[]>([]);
   const [division, setDivision] = useState<DivisionReporte>("1,2");
   const [formato, setFormato] = useState<FormatoReporte>("pdf");
+  const [incluirTiendas, setIncluirTiendas] = useState(true);
+  const [incluirClientes, setIncluirClientes] = useState(true);
+  const [incluirEspeciales, setIncluirEspeciales] = useState(true);
   const [categoria, setCategoria] = useState<CategoriaReporteInsumos>("INSUMOS");
 
   // Búsqueda avanzada: un día o un rango de fechas, y productos.
@@ -108,6 +118,9 @@ export function ReporteParametrosModal({
   const mostrarCategoria = tipoPedido === "INSUMOS";
   const esVerdura = mostrarCategoria && categoria === "VERDURA";
   const sinMuelleElegido = mostrarMuelles && !todosLosMuelles && muellesSeleccionados.length === 0;
+  const sinTipoElegido = mostrarTipos && !incluirTiendas && !incluirClientes && !incluirEspeciales;
+  // La división es de las tiendas (los especiales también son de una tienda): sin ninguno de los dos no aplica.
+  const mostrarDivisionAhora = mostrarDivision && (!mostrarTipos || incluirTiendas || incluirEspeciales);
 
   // Tipo con el que se piden los productos: en insumos depende de la categoría
   const tipoProductos = tipoPedido === "INSUMOS" ? categoria : tipoPedido;
@@ -131,7 +144,7 @@ export function ReporteParametrosModal({
     setCargandoProductos(true);
     setErrorProductos(null);
 
-    getProductosReporte(tipoProductos)
+    getProductosReporte(tipoProductos, mostrarTipos)
       .then((lista) => {
         if (cancelado) return;
         setProductos(lista);
@@ -196,10 +209,11 @@ export function ReporteParametrosModal({
 
   const handleGenerar = () => {
     const base: ParametrosReporte = {
-      division: mostrarDivision ? division : undefined,
+      division: mostrarDivisionAhora ? division : undefined,
       categoria: mostrarCategoria ? categoria : undefined,
       muelles: mostrarMuelles && !todosLosMuelles ? muellesSeleccionados : [],
       formato,
+      ...(mostrarTipos ? { incluirTiendas, incluirClientes, incluirEspeciales } : {}),
     };
 
     if (!avanzada) {
@@ -231,6 +245,30 @@ export function ReporteParametrosModal({
         </div>
 
         <div className="px-6 py-5 space-y-5 overflow-y-auto min-h-0">
+          {mostrarTipos && (
+            <div>
+              <p className="text-sm font-medium text-gray-800 mb-2">Tipo de pedido</p>
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                  <input type="checkbox" checked={incluirTiendas} onChange={(e) => setIncluirTiendas(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />
+                  Pedidos de tiendas
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                  <input type="checkbox" checked={incluirEspeciales} onChange={(e) => setIncluirEspeciales(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />
+                  Pedidos especiales
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                  <input type="checkbox" checked={incluirClientes} onChange={(e) => setIncluirClientes(e.target.checked)} className="h-4 w-4 accent-[#2183AE]" />
+                  Pedidos de clientes externos
+                </label>
+              </div>
+              {sinTipoElegido && <p className="text-xs text-amber-600 mt-2">Selecciona al menos un tipo de pedido.</p>}
+              {incluirClientes && incluirTiendas && mostrarDivision && division !== "1,2" && (
+                <p className="text-[11px] text-gray-400 mt-2">Los clientes externos no tienen división: salen cuando la división es &quot;Ambas&quot;.</p>
+              )}
+            </div>
+          )}
+
           {mostrarCategoria && (
             <div>
               <p className="text-sm font-medium text-gray-800 mb-2">Tipo de pedido</p>
@@ -294,7 +332,7 @@ export function ReporteParametrosModal({
             </div>
           )}
 
-          {mostrarDivision && (
+          {mostrarDivisionAhora && (
             <div>
               <p className="text-sm font-medium text-gray-800 mb-2">División</p>
               <div className="flex border border-gray-300 rounded-lg overflow-hidden w-fit">
@@ -472,7 +510,7 @@ export function ReporteParametrosModal({
           </Button>
           <Button
             onClick={handleGenerar}
-            disabled={cargando || sinMuelleElegido || sinProductoElegido || errorFechas !== null}
+            disabled={cargando || sinMuelleElegido || sinProductoElegido || sinTipoElegido || errorFechas !== null}
             variant="submit"
             size="sm"
           >

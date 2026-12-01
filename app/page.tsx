@@ -24,6 +24,7 @@ import { RoutesPolloView } from "./pages/RoutesPolloView";
 import { RoutesInsumoView } from "./pages/RoutesInsumoView";
 import { PedidosInsumosView } from "./pages/PedidosInsumoView";
 import { FixedAssetsView } from "./pages/FixedAssetsView";
+import { GruposArticulosInsumosView } from "./pages/GruposArticulosInsumosView";
 import { CamionesEnRutaPolloView } from "./pages/CamionesEnRutaPolloView";
 import { CamionesEnRutaInsumoView } from "./pages/CamionesEnRutaInsumoView";
 import { NotificacionDestinatariosView } from "./pages/NotificacionDestinatariosView";
@@ -37,6 +38,10 @@ import { PedidosInsumoLecturaView } from "./pages/PedidosInsumoLecturaView";
 import { VisitasView } from "./pages/VisitasView";
 import { MarcajeView } from "./pages/MarcajeView";
 import {CuponView} from "./pages/CuponesView";
+import { AutorizarPedidosEspecialesView } from "./pages/AutorizarPedidosEspecialesView";
+import { PedidosEspecialesView } from "./pages/PedidosEspecialesView";
+import { PedidosArtesanoView } from "./pages/PedidosArtesanoView";
+import { RastroPedidosArtesanoView } from "./pages/RastroPedidosArtesanoView";
 
 type View =
   "login"
@@ -55,6 +60,7 @@ type View =
   | "rutas-insumo"
   | "pedidos-insumo"
   | "pedidos-af"
+  | "grupos-articulos-insumos"
   | "camiones-en-ruta-pollo"
   | "camiones-en-ruta-insumos"
   | "destinatarios-notificacion"
@@ -67,7 +73,11 @@ type View =
   | "reporte-pedidos-insumo"
   | "visitas"
   | "marcaje"
-  | "cupon";
+  | "cupon"
+  | "autorizar-pedidos-especiales"
+  | "pedidos-especiales"
+  | "pedidos-artesano"
+  | "rastro-pedidos-artesano";
 
 export default function App() {
   const [isClient, setIsClient] = useState(false);
@@ -220,15 +230,17 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const method = localStorage.getItem("login_method");
 
     if (method === "microsoft") {
+      // Solo cierra sesión en Core: MSAL limpia su caché local sin
+      // redirigir a Microsoft, así la sesión de Microsoft del navegador sigue abierta.
+      try {
+        await instance.clearCache({ account: accounts[0] });
+      } catch {}
       localStorage.clear();
-      instance.logoutRedirect({
-        account: accounts[0],
-        postLogoutRedirectUri: msalConfig.auth.postLogoutRedirectUri
-      });
+      window.location.href = msalConfig.auth.postLogoutRedirectUri;
     } else {
       localStorage.clear();
       window.location.reload();
@@ -292,7 +304,7 @@ export default function App() {
               </button>
             )}
             {currentView === "home" && <HomeView onNavigate={navigateTo} />}
-            {currentView === "pedidos" && <PedidosPolloView/>}
+            {currentView === "pedidos" && <PedidosPolloView />}
             {currentView === "gestionar-pedidos" && <PendingOrdersView />}
             {currentView === "compras" && <PurchaseRequestView onBack={goBack} />}
             {currentView === "asignacion-af" && <FixedAssetsAllocationView onBack={goBack} />}
@@ -306,6 +318,7 @@ export default function App() {
             {currentView === "rutas-insumo" && <RoutesInsumoView/>}
             {currentView === "pedidos-insumo" && <PedidosInsumosView/>}
             {currentView === "pedidos-af" && <FixedAssetsView onBack={goBack} />}
+            {currentView === "grupos-articulos-insumos" && <GruposArticulosInsumosView />}
             {currentView === "camiones-en-ruta-pollo" && <CamionesEnRutaPolloView />}
             {currentView === "camiones-en-ruta-insumos" && <CamionesEnRutaInsumoView />}
             {currentView === "destinatarios-notificacion" && <NotificacionDestinatariosView />}
@@ -318,6 +331,10 @@ export default function App() {
             {currentView === "marcaje" && <MarcajeView />}
             {currentView === "cupon" && <CuponView onBack={goBack} />}
 
+            {currentView === "autorizar-pedidos-especiales" && <AutorizarPedidosEspecialesView />}
+            {currentView === "pedidos-especiales" && <PedidosEspecialesView />}
+            {currentView === "pedidos-artesano" && <PedidosArtesanoView />}
+            {currentView === "rastro-pedidos-artesano" && <RastroPedidosArtesanoView />}
           </div>
         </div>
         <div className="hidden lg:block w-64 bg-white shadow-2xl border-l border-gray-200 flex-shrink-0 fixed top-[100px] right-0 bottom-0 h-[calc(100vh-80px)]">

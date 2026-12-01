@@ -37,6 +37,7 @@ const viewMap: Record<string, string> = {
   RoutesInsumoView: 'rutas-insumo',
   PedidosInsumosView: 'pedidos-insumo',
   FixedAssetsView: 'pedidos-af',
+  GruposArticulosInsumosView: 'grupos-articulos-insumos',
   CamionesEnRutaPolloView: 'camiones-en-ruta-pollo',
   CamionesEnRutaInsumoView: 'camiones-en-ruta-insumos',
   NotificacionDestinatariosView: 'destinatarios-notificacion',
@@ -50,7 +51,10 @@ const viewMap: Record<string, string> = {
   VisitasView: 'visitas',
   MarcajeView: 'marcaje',
   CuponesView: 'cupon',
-
+  AutorizarPedidosEspecialesView: 'autorizar-pedidos-especiales',
+  PedidosEspecialesView: 'pedidos-especiales',
+  PedidosArtesanoView: 'pedidos-artesano',
+  AvicolaPedidosArtesanoView: 'rastro-pedidos-artesano'
 };
 
 function getIcon(name: string) {

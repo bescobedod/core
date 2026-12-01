@@ -59,3 +59,18 @@ export const asignarCamionSede = (whsCodeOrigen: string, idCamion: string) =>
 
 export const quitarCamionSede = (whsCodeOrigen: string, idCamion: string) =>
   postSede('quitarCamion', { whs_code_origen: whsCodeOrigen, id_camion: idCamion }, "Error al quitar el camión de la sede");
+
+// El usuario deja de ser piloto: pasa a rol 3 (empleado) en PioApp y se le
+// quitan sus sedes. El backend lo rechaza si tiene rutas por despachar o
+// pedidos en tránsito, y el mensaje de error dice cuáles.
+export async function darDeBajaPiloto(pilotoId: number): Promise<void> {
+  const response = await authFetch(`/sedeTransporte/darDeBajaPiloto`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ piloto_id: pilotoId }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || data.details || "Error al dar de baja al piloto");
+  }
+}

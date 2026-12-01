@@ -7,6 +7,7 @@ import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { cancelarPedido } from "../api/PedidoPosApi";
+import { cancelarPedidoEspecial } from "../api/PedidoEspecialApi";
 
 // Cancelación de un pedido, compartida por Pedidos de Pollo, de Insumos y la
 // vista de lectura por división. El pedido no se borra: pasa a CANCELADO y
@@ -29,6 +30,8 @@ export interface PedidoCancelacion {
   estado: string;
   // "Insumos" / "Activo Fijo" / "Verduras" en la vista de insumos; vacío en pollo.
   etiqueta?: string;
+  // Pedido especial (vendor PE AVICOLA) dentro de Pedidos de Pollo: usa su propio servicio.
+  esEspecial?: boolean;
 }
 
 export function BotonCancelarPedido({ pedido, onClick }: { pedido: PedidoCancelacion; onClick: (pedido: PedidoCancelacion) => void }) {
@@ -53,9 +56,11 @@ interface CancelarPedidoModalProps {
   onClose: () => void;
   // Se llama apenas se cancela, para volver a buscar los pedidos.
   onCancelado: () => void | Promise<void>;
+  // Pedidos Especiales usa su propio endpoint; por defecto, el de pedidos POS.
+  cancelar?: (pedidoId: string, motivo: string) => Promise<{ numero_pedido: string }>;
 }
 
-export function CancelarPedidoModal({ pedido, onClose, onCancelado }: CancelarPedidoModalProps) {
+export function CancelarPedidoModal({ pedido, onClose, onCancelado, cancelar = cancelarPedido }: CancelarPedidoModalProps) {
   const [motivo, setMotivo] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -76,7 +81,9 @@ export function CancelarPedidoModal({ pedido, onClose, onCancelado }: CancelarPe
     setGuardando(true);
 
     try {
-      const r = await cancelarPedido(pedido.pedido_id, motivo.trim());
+      const r = pedido.esEspecial
+        ? await cancelarPedidoEspecial(pedido.pedido_id, motivo.trim())
+        : await cancelar(pedido.pedido_id, motivo.trim());
       setResultado({ ok: true, mensaje: `El pedido ${r.numero_pedido} fue cancelado.` });
       await onCancelado();
     } catch (err) {

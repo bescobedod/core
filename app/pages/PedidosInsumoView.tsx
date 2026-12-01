@@ -34,7 +34,8 @@ import { ReporteParametrosModal, FormatoReporteModal, ParametrosReporte } from "
 import { CambiarFechaPedidoModal, BotonCambiarFecha, PedidoCambioFecha } from "./CambiarFechaPedidoModal";
 import { CancelarPedidoModal, BotonCancelarPedido, PedidoCancelacion } from "./CancelarPedidoModal";
 import { SelectBuscable } from "../ui/select-buscable";
-import { gruposPilotos, gruposCamiones } from "./transporteOpciones";
+import { gruposPilotos, gruposCamiones, SedeDespacho } from "./transporteOpciones";
+import { getMapaSedes, MapaSedes } from "../api/SedeTransporteApi";
 import { guardarAsignacionCantidades } from "../api/AsignacionApi";
 import { PedidoPosRutaInsumos, PedidoPosTiendaInsumos, PedidoPosDetallePedido } from "../types/PedidoPosModel";
 import { ComparativoStockItem } from "../types/StockModel";
@@ -53,6 +54,10 @@ import { RutaInsumos, CandadoRutaInsumos } from "../types/RutaInsumoModel";
 import { getAllMenus } from "../api/MenuApi";
 import { NivelPermisoMenu } from "../types/MenuModel";
 import { PedidosInsumoLecturaView } from "./PedidosInsumoLecturaView";
+
+// "Sede" de la vista Pilotos y Camiones por Sede que agrupa a los de insumos:
+// en los dropdowns salen primero esos y aparte los que no tienen sede.
+const SEDE_INSUMOS: SedeDespacho = { whs_code_origen: "INSUMOS", nombre: "Insumos" };
 
 function nombrePiloto(p: PilotoUsuario) {
   return [p.first_name, p.second_name, p.first_last_name, p.second_last_name].filter(Boolean).join(" ");
@@ -255,10 +260,11 @@ interface TransporteSectionProps {
   camiones: CamionModel[];
   pilotos: PilotoUsuario[];
   asignacionesDelDia: AsignacionTransporte[];
+  mapaSedes: MapaSedes | null;
   onAsignado: (rutaId: string, camionId: string, camionPlaca: string, pilotoId: number, pilotoNombre: string) => void;
 }
 
-function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asignacionesDelDia, onAsignado }: TransporteSectionProps) {
+function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asignacionesDelDia, mapaSedes, onAsignado }: TransporteSectionProps) {
   const [editando, setEditando] = useState(false);
   const [camionId, setCamionId] = useState(ruta.camion_id || "");
   const [pilotoId, setPilotoId] = useState(ruta.piloto_id ? String(ruta.piloto_id) : "");
@@ -341,7 +347,7 @@ function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asigna
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="flex-1 min-w-0">
           <SelectBuscable
-            grupos={gruposPilotos(pilotos, { sede: null, mapa: null, tomados: pilotosTomados, valorActual: pilotoId })}
+            grupos={gruposPilotos(pilotos, { sede: SEDE_INSUMOS, mapa: mapaSedes, tomados: pilotosTomados, valorActual: pilotoId })}
             value={pilotoId}
             onChange={setPilotoId}
             placeholder="Seleccionar piloto…"
@@ -351,7 +357,7 @@ function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asigna
         </div>
         <div className="flex-1 min-w-0">
           <SelectBuscable
-            grupos={gruposCamiones(camiones, { sede: null, mapa: null, tomados: camionesTomados, valorActual: camionId })}
+            grupos={gruposCamiones(camiones, { sede: SEDE_INSUMOS, mapa: mapaSedes, tomados: camionesTomados, valorActual: camionId })}
             value={camionId}
             onChange={setCamionId}
             placeholder="Seleccionar camión…"
@@ -802,6 +808,7 @@ function PedidosInsumosViewCompleta() {
   const [camiones, setCamiones] = useState<CamionModel[]>([]);
   const [pilotos, setPilotos] = useState<PilotoUsuario[]>([]);
   const [asignacionesDelDia, setAsignacionesDelDia] = useState<AsignacionTransporte[]>([]);
+  const [mapaSedes, setMapaSedes] = useState<MapaSedes | null>(null);
 
   const [trasladoAbierto, setTrasladoAbierto] = useState(false);
   const [trasladoPilotoId, setTrasladoPilotoId] = useState("");
@@ -815,6 +822,7 @@ function PedidosInsumosViewCompleta() {
   useEffect(() => {
     getAllCamiones().then(setCamiones).catch(() => setCamiones([]));
     getPilotos().then(setPilotos).catch(() => setPilotos([]));
+    getMapaSedes().then(setMapaSedes).catch(() => setMapaSedes(null));
   }, []);
 
   // "Trasladar Envío": disponible mientras la ruta sigue EN_TRANSITO, sin
@@ -1437,7 +1445,7 @@ function PedidosInsumosViewCompleta() {
                       <div className="flex flex-col sm:flex-row gap-2">
                         <div className="flex-1 min-w-0">
                           <SelectBuscable
-                            grupos={gruposPilotos(pilotos, { sede: null, mapa: null, tomados: new Set(), valorActual: trasladoPilotoId })}
+                            grupos={gruposPilotos(pilotos, { sede: SEDE_INSUMOS, mapa: mapaSedes, tomados: new Set(), valorActual: trasladoPilotoId })}
                             value={trasladoPilotoId}
                             onChange={setTrasladoPilotoId}
                             placeholder="Seleccionar piloto…"
@@ -1447,7 +1455,7 @@ function PedidosInsumosViewCompleta() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <SelectBuscable
-                            grupos={gruposCamiones(camiones, { sede: null, mapa: null, tomados: new Set(), valorActual: trasladoCamionId })}
+                            grupos={gruposCamiones(camiones, { sede: SEDE_INSUMOS, mapa: mapaSedes, tomados: new Set(), valorActual: trasladoCamionId })}
                             value={trasladoCamionId}
                             onChange={setTrasladoCamionId}
                             placeholder="Seleccionar camión…"
@@ -1548,6 +1556,7 @@ function PedidosInsumosViewCompleta() {
                 camiones={camiones}
                 pilotos={pilotos}
                 asignacionesDelDia={asignacionesDelDia}
+                mapaSedes={mapaSedes}
                 onAsignado={handleAsignado}
               />
             </div>
