@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { ExternalEmployee, ExternalArea } from './ExternalPersonnelView';
+import { getSafeImageSrc } from '../utils/urlSafety';
 
 interface ExternalEmployeeListViewProps {
   onSelectEmployee: (employee: ExternalEmployee) => void;
@@ -264,9 +265,9 @@ export function ExternalEmployeeListView({ onSelectEmployee, areas, onBack }: Ex
                 >
                   <div className="flex items-start gap-3 mb-3">
                     <div className="w-12 h-12 bg-gradient-to-br from-[#2183AE] to-[#1a6a8f] text-white rounded-full flex items-center justify-center flex-shrink-0">
-                      {employee.profileImage ? (
+                      {employee.profileImage && getSafeImageSrc(employee.profileImage) ? (
                         <img
-                          src={employee.profileImage}
+                          src={getSafeImageSrc(employee.profileImage)}
                           alt={`${employee.firstName} ${employee.lastName}`}
                           className="w-full h-full rounded-full object-cover"
                         />

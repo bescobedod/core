@@ -35,4 +35,7 @@ export interface ActivoFijoCategoria {
     id: string;
     name: string;
     items: Item[];
+    // SAP: grupo de artículos de SAP (prefijos UL, UC...). CORE: grupo
+    // creado en Core (Grupos de Artículos), se muestra debajo de los de SAP.
+    origen?: "SAP" | "CORE";
 }

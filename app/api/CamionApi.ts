@@ -70,3 +70,35 @@ export async function getAllCamiones(): Promise<CamionModel[]> {
 
     return response.json();
 }
+
+// Datos generales que se pueden crear/editar desde Core (el kilometraje y lo
+// demás lo siguen manejando las inspecciones).
+export interface CamionPayload {
+    placa: string;
+    marca: string | null;
+    linea: string | null;
+    modelo: number | null;
+    color: string | null;
+    estado: CamionModel['estado'];
+}
+
+async function guardarCamion(ruta: string, body: Record<string, unknown>, mensaje: string): Promise<CamionModel> {
+    const response = await authFetch(`/camion/${ruta}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.error || data.details || mensaje);
+    }
+
+    return data.camion as CamionModel;
+}
+
+export const crearCamion = (datos: CamionPayload) =>
+    guardarCamion('crearCamion', { ...datos }, 'Error al crear el camión');
+
+export const actualizarCamion = (idCamion: string, datos: CamionPayload) =>
+    guardarCamion('actualizarCamion', { id_camion: idCamion, ...datos }, 'Error al actualizar el camión');

@@ -25,6 +25,7 @@ import {
 import { ReporteParametrosModal, FormatoReporteModal, ParametrosReporte } from "./ReporteParametrosModal";
 import { CancelarPedidoModal, BotonCancelarPedido, PedidoCancelacion } from "./CancelarPedidoModal";
 import { getMiDivision } from "../api/UserApi";
+import { getPedidosEspecialesPorDivision } from "../api/PedidoEspecialApi";
 import { PedidoPosItem, PedidoPosRuta, PedidoPosRutaInsumos } from "../types/PedidoPosModel";
 
 const ESTADOS_CON_QR = ["EN_TRANSITO", "ENTREGADO", "ENTREGADO_PARCIAL", "MIXTO"];
@@ -35,6 +36,28 @@ interface PedidoNormalizado {
   numero_pedido: string;
   estado: string;
   items: PedidoPosItem[];
+  // Pollo: pedido especial (vendor PE AVICOLA) dentro de la ruta.
+  esEspecial?: boolean;
+}
+
+// Pollo: junta en cada ruta los pedidos especiales con los de las tiendas
+// (misma ruta, mismo camión), como en Pedidos de Pollo.
+function unirEspeciales(rutas: PedidoPosRuta[], especiales: PedidoPosRuta[]): PedidoPosRuta[] {
+  const resultado = rutas.map((r) => ({ ...r, tiendas: [...r.tiendas] }));
+
+  for (const e of especiales) {
+    const tiendas = e.tiendas.map((t) => ({ ...t, origen: "ESPECIAL" as const }));
+    const misma = resultado.find((r) => (r.ruta_id || null) === (e.ruta_id || null));
+
+    if (misma) {
+      misma.tiendas.push(...tiendas);
+      if (misma.estado_general !== e.estado_general) misma.estado_general = "MIXTO";
+    } else {
+      resultado.push({ ...e, tiendas });
+    }
+  }
+
+  return resultado;
 }
 
 interface TiendaNormalizada {
@@ -60,12 +83,14 @@ function normalizarPollo(rutas: PedidoPosRuta[]): RutaNormalizada[] {
 
     r.tiendas.forEach((t) => {
       const codigo = t.codigo_tienda || "";
+      const esEspecial = t.origen === "ESPECIAL";
       const pedido: PedidoNormalizado = {
         pedido_id: t.pedido_id,
-        label: "Pedido",
+        label: esEspecial ? "Pedido especial" : "Pedido",
         numero_pedido: t.numero_pedido,
         estado: t.estado,
         items: t.items,
+        esEspecial,
       };
 
       const existente = tiendasPorCodigo.get(codigo);
@@ -211,9 +236,13 @@ export function PedidosLecturaBase({ tipoPedido, nivelPermiso, titulo, subtitulo
     setCargando(true);
     setError(null);
 
+    // Pollo: también los pedidos especiales de la división, dentro de su ruta.
     const promesa =
       tipoPedido === "POLLO"
-        ? getPedidosPorDivision("POLLO", fecha, divisionActiva).then((data) => normalizarPollo(data.rutas))
+        ? Promise.all([
+            getPedidosPorDivision("POLLO", fecha, divisionActiva),
+            getPedidosEspecialesPorDivision(fecha, divisionActiva),
+          ]).then(([data, especiales]) => normalizarPollo(unirEspeciales(data.rutas, especiales)))
         : getPedidosPorDivision("INSUMOS", fecha, divisionActiva).then((data) => normalizarInsumos(data.rutas));
 
     promesa
@@ -300,14 +329,14 @@ export function PedidosLecturaBase({ tipoPedido, nivelPermiso, titulo, subtitulo
 
       if (parametros.formato === "excel") {
         if (tipoPedido === "POLLO") {
-          await descargarExcelReporteDetallePollo(fechaReporte, { division, muelles: parametros.muelles, ...avanzadas });
+          await descargarExcelReporteDetallePollo(fechaReporte, { division, muelles: parametros.muelles, incluirEspeciales: true, ...avanzadas });
         } else {
           await descargarExcelReporteDetalleInsumos(fechaReporte, { division, categoria: parametros.categoria, ...avanzadas });
         }
       } else {
         const url =
           tipoPedido === "POLLO"
-            ? await previsualizarReporteDetallePollo(fechaReporte, { division, muelles: parametros.muelles, ...avanzadas })
+            ? await previsualizarReporteDetallePollo(fechaReporte, { division, muelles: parametros.muelles, incluirEspeciales: true, ...avanzadas })
             : await previsualizarReporteDetalleInsumos(fechaReporte, { division, categoria: parametros.categoria, ...avanzadas });
         setReporteTitulo((esRango ? "Detalle de Pedidos por Rango de Fechas" : "Detalle de Pedidos por Tienda") + sufijoVerduras);
         setReporteUrl(url);
@@ -340,14 +369,14 @@ export function PedidosLecturaBase({ tipoPedido, nivelPermiso, titulo, subtitulo
     try {
       if (formato === "excel") {
         if (tipoPedido === "POLLO") {
-          await descargarExcelReporteEnTransitoPollo(division);
+          await descargarExcelReporteEnTransitoPollo(division, false, true);
         } else {
           await descargarExcelReporteEnTransitoInsumos(division, categoria);
         }
       } else {
         const url =
           tipoPedido === "POLLO"
-            ? await previsualizarReporteEnTransitoPollo(division)
+            ? await previsualizarReporteEnTransitoPollo(division, false, true)
             : await previsualizarReporteEnTransitoInsumos(division, categoria);
         const nombreTipo = tipoPedido === "POLLO" ? "Pollo" : categoria === "VERDURA" ? "Verduras" : "Insumos";
         setReporteTitulo(`Pedidos en Tránsito — ${nombreTipo}`);
@@ -566,7 +595,8 @@ export function PedidosLecturaBase({ tipoPedido, nivelPermiso, titulo, subtitulo
                                             numero_pedido: pedido.numero_pedido,
                                             nombre_tienda: tienda.nombre_tienda,
                                             estado: pedido.estado,
-                                            etiqueta: tipoPedido === "INSUMOS" ? pedido.label : undefined,
+                                            etiqueta: tipoPedido === "INSUMOS" || pedido.esEspecial ? pedido.label : undefined,
+                                            esEspecial: pedido.esEspecial,
                                           }}
                                           onClick={setPedidoCancelacion}
                                         />

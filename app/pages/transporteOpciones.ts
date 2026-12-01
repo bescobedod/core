@@ -7,8 +7,8 @@ export function nombrePilotoTransporte(p: PilotoUsuario) {
   return [p.first_name, p.second_name, p.first_last_name, p.second_last_name].filter(Boolean).join(" ");
 }
 
-// Sede que se está despachando (solo Pollo). Sin sede = Insumos: se muestran
-// todos los pilotos/camiones en un solo grupo, como antes.
+// Sede que se está despachando: un muelle de Pollo (RAS-00x) o INSUMOS. Sin
+// sede se muestran todos los pilotos/camiones en un solo grupo.
 export interface SedeDespacho {
   whs_code_origen: string;
   nombre: string;
@@ -90,9 +90,12 @@ export function gruposCamiones(
 ): GrupoBuscable[] {
   const asignaciones = mapa?.camiones ?? [];
 
+  // Los inactivos no se ofrecen; solo se deja el que ya está asignado, para
+  // que la ruta no se vea sin camión al editarla.
   return armarGrupos(
     camiones
-      .map((c) => ({ id: c.id_camion, label: c.placa }))
+      .filter((c) => c.estado !== "INACTIVO" || c.id_camion === valorActual)
+      .map((c) => ({ id: c.id_camion, label: c.estado === "INACTIVO" ? `${c.placa} (inactivo)` : c.placa }))
       .sort((a, b) => a.label.localeCompare(b.label)),
     {
       sede,

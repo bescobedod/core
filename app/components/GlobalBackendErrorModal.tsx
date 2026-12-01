@@ -136,13 +136,14 @@ export default function GlobalBackendErrorModal() {
                       <p className="text-gray-600 mb-6">{message ?? "Ocurrió un error al conectar con el servidor."}</p>
                     </DialogPrimitive.Description>
                     <Button
-                      onClick={() => {
+                      onClick={async () => {
                         if (shouldLogout) {
-                          try { localStorage.clear(); } catch {}
                           const method = localStorage.getItem("login_method");
                           if (method === "microsoft" && instance && accounts && accounts.length > 0) {
-                            try { instance.logoutRedirect({ account: accounts[0], postLogoutRedirectUri: window.location.origin }); return; } catch {}
+                            // Solo cierra sesión en Core (no redirige al logout de Microsoft).
+                            try { await instance.clearCache({ account: accounts[0] }); } catch {}
                           }
+                          try { localStorage.clear(); } catch {}
                           window.location.href = "/";
                         } else {
                           setOpen(false);

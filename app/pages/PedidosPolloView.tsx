@@ -22,24 +22,39 @@ import {
   Send,
   FileText,
   QrCode,
+  Star,
 } from "lucide-react";
 import { format, addDays } from "date-fns";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { motion, AnimatePresence } from "motion/react";
-import { getPedidosPos, getComparativoStockPollo, enviarTransferenciaPollo, previsualizarTicketPollo, firmarTicketPollo, previsualizarResumenRutaPollo, previsualizarQrsRutaPollo, previsualizarReporteDetallePollo, previsualizarReporteEnTransitoPollo, descargarExcelReporteDetallePollo, descargarExcelReporteEnTransitoPollo, FormatoReporte } from "../api/PedidoPosApi";
+import { previsualizarTicketPollo, firmarTicketPollo, previsualizarResumenRutaPollo, previsualizarQrsRutaPollo, previsualizarReporteDetallePollo, previsualizarReporteEnTransitoPollo, descargarExcelReporteDetallePollo, descargarExcelReporteEnTransitoPollo, FormatoReporte } from "../api/PedidoPosApi";
 import { ReporteParametrosModal, FormatoReporteModal, ParametrosReporte } from "./ReporteParametrosModal";
 import { CambiarFechaPedidoModal, BotonCambiarFecha, PedidoCambioFecha } from "./CambiarFechaPedidoModal";
+import {
+  getPedidosPolloIntegrado,
+  getComparativoIntegrado,
+  guardarAsignacionIntegrada,
+  enviarPolloIntegrado,
+  trasladarPilotoIntegrado,
+  esCliente,
+  clientePendiente,
+  esEspecial,
+  especialPendiente,
+} from "../api/PedidosPolloIntegradoApi";
+import { getResumenRutasEspecial } from "../api/PedidoEspecialApi";
+import { ComentarioPedido } from "./PedidoEspecialComun";
+import { rechazarPedidoRutaArtesano, getResumenRutasArtesano, previsualizarReporteDetalleArtesano, descargarExcelReporteDetalleArtesano, ClienteRutaArtesano } from "../api/PedidoArtesanoRutaApi";
 import { CancelarPedidoModal, BotonCancelarPedido, PedidoCancelacion } from "./CancelarPedidoModal";
+import { RechazarModal as RechazarClienteModal } from "./ComponentesEnvioArtesano";
 import { SelectBuscable } from "../ui/select-buscable";
 import { getMapaSedes, MapaSedes } from "../api/SedeTransporteApi";
 import { gruposPilotos, gruposCamiones, SedeDespacho } from "./transporteOpciones";
-import { guardarAsignacionCantidades } from "../api/AsignacionApi";
 import { PedidoPosRuta, PedidoPosTienda } from "../types/PedidoPosModel";
 import { ComparativoStockItem } from "../types/StockModel";
 import { GrupoArticuloFifo } from "../types/AsignacionModel";
-import { getPilotos, getAsignacionesTransporte, asignarTransporte, trasladarPiloto } from "../api/TrasporteApi";
+import { getPilotos, getAsignacionesTransporte, asignarTransporte } from "../api/TrasporteApi";
 import { getAllCamiones } from "../api/CamionApi";
 import { PilotoUsuario, AsignacionTransporte } from "../types/TransporteModel";
 import { CamionModel } from "../types/CamionModel";
@@ -59,14 +74,14 @@ function nombrePiloto(p: PilotoUsuario) {
   return [p.first_name, p.second_name, p.first_last_name, p.second_last_name].filter(Boolean).join(" ");
 }
 
-function estadoItemStock(item: ComparativoStockItem): "ok" | "parcial" | "sin_stock" | "no_encontrado" {
+export function estadoItemStock(item: ComparativoStockItem): "ok" | "parcial" | "sin_stock" | "no_encontrado" {
   if (!item.encontrado_en_sap) return "no_encontrado";
   if (item.diferencia >= 0) return "ok";
   if (item.stock_disponible > 0) return "parcial";
   return "sin_stock";
 }
 
-const ESTADO_STOCK_CFG = {
+export const ESTADO_STOCK_CFG = {
   ok:            { label: "Cubierto",        chip: "bg-green-50 text-green-700 border-green-200",  icon: <CheckCircle2 size={13} /> },
   parcial:       { label: "Parcial",         chip: "bg-amber-50 text-amber-700 border-amber-200",  icon: <AlertTriangle size={13} /> },
   sin_stock:     { label: "Sin stock",       chip: "bg-red-50 text-red-700 border-red-200",        icon: <XCircle size={13} /> },
@@ -88,6 +103,7 @@ const ESTADO_PEDIDO_CFG: Record<string, { label: string; chip: string; icon: Rea
   VALIDADO:       { label: "Validado",       chip: "bg-amber-50 text-amber-700 border-amber-200", icon: <CheckCircle2 size={12} /> },
   EN_TRANSITO:    { label: "En tránsito",    chip: "bg-green-50 text-green-700 border-green-200", icon: <Truck size={12} /> },
   ERROR_ENVIO_SAP: { label: "Error al enviar", chip: "bg-red-50 text-red-700 border-red-200",       icon: <XCircle size={12} /> },
+  SIN_STOCK:      { label: "Sin stock",      chip: "bg-red-50 text-red-700 border-red-200",       icon: <XCircle size={12} /> },
   MIXTO:          { label: "Mixto",          chip: "bg-purple-50 text-purple-700 border-purple-200", icon: <AlertTriangle size={12} /> },
 };
 
@@ -110,7 +126,7 @@ interface TicketPreviewModalProps {
   onFirmar: () => void;
 }
 
-function TicketPreviewModal({ ticketUrl, puedeFirmar, firmando, firmado, error, onClose, onFirmar }: TicketPreviewModalProps) {
+export function TicketPreviewModal({ ticketUrl, puedeFirmar, firmando, firmado, error, onClose, onFirmar }: TicketPreviewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -158,7 +174,7 @@ interface ResumenRutaPreviewModalProps {
   titulo?: string;
 }
 
-function ResumenRutaPreviewModal({ url, onClose, titulo = "Resumen de ruta" }: ResumenRutaPreviewModalProps) {
+export function ResumenRutaPreviewModal({ url, onClose, titulo = "Resumen de ruta" }: ResumenRutaPreviewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -179,11 +195,16 @@ function ResumenRutaPreviewModal({ url, onClose, titulo = "Resumen de ruta" }: R
   );
 }
 
-function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: ComparativoStockItem[]): GrupoArticuloFifo[] {
+export function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: ComparativoStockItem[]): GrupoArticuloFifo[] {
   const stockPorCodigo = new Map(comparativo.map(c => [c.codigo_producto, c]));
   const gruposMap = new Map<string, GrupoArticuloFifo>();
 
   for (const tienda of ruta.tiendas) {
+    // Los clientes que ya salieron o se entregaron no se vuelven a asignar.
+    if (esCliente(tienda) && !clientePendiente(tienda)) continue;
+    // Igual con los pedidos especiales que ya se enviaron a SAP.
+    if (esEspecial(tienda) && !especialPendiente(tienda)) continue;
+
     for (const item of tienda.items) {
       if (!item.codigo_producto) continue;
 
@@ -211,6 +232,9 @@ function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: ComparativoSto
         cantidad_solicitada: Number(item.cantidad_solicitada),
         cantidad_asignada: 0,
         ajustado_manual: false,
+        origen: tienda.origen ?? "TIENDA",
+        // Unidades de SAP por unidad del pedido: solo los clientes lo traen (lasaña: 4); las tiendas son 1.
+        factor: item.unidades_sap ?? 1,
       });
     }
   }
@@ -226,9 +250,18 @@ function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: ComparativoSto
 
     let restante = grupo.stock_original;
     for (const linea of grupo.lineas) {
-      const asignar = Math.max(0, Math.min(linea.cantidad_solicitada, restante));
-      linea.cantidad_asignada = asignar;
-      restante -= asignar;
+      const factor = linea.factor ?? 1;
+
+      if (factor === 1) {
+        const asignar = Math.max(0, Math.min(linea.cantidad_solicitada, restante));
+        linea.cantidad_asignada = asignar;
+        restante -= asignar;
+      } else {
+        // El stock está en unidades de SAP: la línea se asigna en unidades enteras de su pedido.
+        const asignar = Math.max(0, Math.min(linea.cantidad_solicitada, Math.floor(restante / factor)));
+        linea.cantidad_asignada = asignar;
+        restante -= asignar * factor;
+      }
     }
   }
 
@@ -237,8 +270,8 @@ function calcularAsignacionFifo(ruta: PedidoPosRuta, comparativo: ComparativoSto
 
 function estadoGrupoFifo(grupo: GrupoArticuloFifo): "ok" | "parcial" | "sin_stock" | "no_encontrado" {
   if (!grupo.encontrado_en_sap) return "no_encontrado";
-  const totalSolicitado = grupo.lineas.reduce((s, l) => s + l.cantidad_solicitada, 0);
-  const totalAsignado = grupo.lineas.reduce((s, l) => s + l.cantidad_asignada, 0);
+  const totalSolicitado = grupo.lineas.reduce((s, l) => s + l.cantidad_solicitada * (l.factor ?? 1), 0);
+  const totalAsignado = grupo.lineas.reduce((s, l) => s + l.cantidad_asignada * (l.factor ?? 1), 0);
   if (totalAsignado >= totalSolicitado) return "ok";
   if (totalAsignado > 0) return "parcial";
   return "sin_stock";
@@ -256,7 +289,7 @@ interface TransporteSectionProps {
   onAsignado: (rutaId: string, camionId: string, camionPlaca: string, pilotoId: number, pilotoNombre: string) => void;
 }
 
-function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asignacionesDelDia, sede, mapaSedes, onAsignado }: TransporteSectionProps) {
+export function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asignacionesDelDia, sede, mapaSedes, onAsignado }: TransporteSectionProps) {
   const [editando, setEditando] = useState(false);
   const [camionId, setCamionId] = useState(ruta.camion_id || "");
   const [pilotoId, setPilotoId] = useState(ruta.piloto_id ? String(ruta.piloto_id) : "");
@@ -382,12 +415,46 @@ function TransporteSection({ ruta, fecha, puedeEditar, camiones, pilotos, asigna
   );
 }
 
-function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
+// "3 tiendas · 2 especiales · 2 clientes". Sin clientes ni especiales queda como siempre ("3 tiendas encontradas").
+function textoConteo(tiendas: PedidoPosTienda[], sufijo = ""): string {
+  const clientes = tiendas.filter(esCliente).length;
+  const especiales = tiendas.filter(esEspecial).length;
+  const nTiendas = tiendas.length - clientes - especiales;
+  const partes = [`${nTiendas} tienda${nTiendas !== 1 ? "s" : ""}`];
+
+  if (especiales > 0) partes.push(`${especiales} especial${especiales !== 1 ? "es" : ""}`);
+  if (clientes > 0) partes.push(`${clientes} cliente${clientes !== 1 ? "s" : ""}`);
+
+  return sufijo ? `${partes.join(" · ")} ${sufijo}` : partes.join(" · ");
+}
+
+// Distintivo de los pedidos de clientes externos (pollo artesano) entre las tiendas.
+function EtiquetaCliente() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border bg-violet-50 text-violet-700 border-violet-200 shrink-0">
+      <User size={10} /> Cliente
+    </span>
+  );
+}
+
+// Distintivo de los pedidos especiales (vendor PE AVICOLA, ya autorizados) entre las tiendas.
+function EtiquetaEspecial() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200 shrink-0">
+      <Star size={10} /> Especial
+    </span>
+  );
+}
+
+function StoreCard({ tienda, onCambiarFecha, onCancelar, onRechazarCliente }: {
   tienda: PedidoPosTienda;
   onCambiarFecha?: (pedido: PedidoCambioFecha) => void;
   onCancelar?: (pedido: PedidoCancelacion) => void;
+  onRechazarCliente?: (pedido: PedidoPosTienda) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const cliente = esCliente(tienda);
+  const especial = esEspecial(tienda);
 
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -395,11 +462,16 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
       >
-        <span className="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
-          <Store size={14} className="text-gray-500" />
+        <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${cliente ? "bg-violet-50 border-violet-200" : "bg-white border-gray-200"}`}>
+          {cliente ? <User size={14} className="text-violet-600" /> : <Store size={14} className="text-gray-500" />}
         </span>
-        <span className="text-sm text-gray-700 flex-1 truncate">
-          {tienda.nombre_tienda || tienda.codigo_tienda || "Tienda sin identificar"}
+        <span className="text-sm text-gray-700 flex-1 min-w-0 flex items-center gap-2">
+          <span className="truncate">{tienda.nombre_tienda || tienda.codigo_tienda || "Tienda sin identificar"}</span>
+          {cliente && <EtiquetaCliente />}
+          {especial && <EtiquetaEspecial />}
+          {cliente && tienda.nombre_tienda_referencia && (
+            <span className="text-xs text-gray-400 truncate hidden sm:inline">Tienda ref.: {tienda.nombre_tienda_referencia}</span>
+          )}
         </span>
         <span className="text-xs text-gray-400 shrink-0">{tienda.numero_pedido}</span>
         <EstadoPedidoBadge estado={tienda.estado} />
@@ -415,7 +487,13 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
             transition={{ duration: 0.2 }}
             className="overflow-hidden bg-white"
           >
-            {(onCambiarFecha || onCancelar) && (
+            {cliente && (
+              <div className="px-6 pt-3 text-xs text-gray-500 space-y-0.5">
+                <p>Tienda de referencia: <span className="font-medium text-gray-700">{tienda.nombre_tienda_referencia || "Sin tienda de referencia"}</span></p>
+                {tienda.direccion_entrega && <p>Dirección: <span className="font-medium text-gray-700">{tienda.direccion_entrega}</span></p>}
+              </div>
+            )}
+            {(onCambiarFecha || (cliente ? onRechazarCliente : onCancelar)) && (
               <div className="flex items-center gap-2 px-6 pt-3 text-xs text-gray-500">
                 <span className="flex-1">
                   Entrega: <span className="font-medium text-gray-700">{tienda.fecha_requerida?.split("-").reverse().join("/")}</span>
@@ -427,22 +505,44 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
                       numero_pedido: tienda.numero_pedido,
                       nombre_tienda: tienda.nombre_tienda || tienda.codigo_tienda,
                       fecha_requerida: tienda.fecha_requerida,
-                      estado: tienda.estado,
+                      // Un cliente "creado" se muestra como Recibido, igual que en las tiendas.
+                      estado: cliente ? (tienda.estado_origen === "CREADO" ? "RECIBIDO" : tienda.estado_origen || tienda.estado) : tienda.estado,
+                      esCliente: cliente,
+                      esEspecial: especial,
+                      etiqueta: especial ? "Pedido especial" : undefined,
                     }}
                     onClick={onCambiarFecha}
                   />
                 )}
-                {onCancelar && (
+                {onCancelar && !cliente && (
                   <BotonCancelarPedido
                     pedido={{
                       pedido_id: tienda.pedido_id,
                       numero_pedido: tienda.numero_pedido,
                       nombre_tienda: tienda.nombre_tienda || tienda.codigo_tienda,
                       estado: tienda.estado,
+                      esEspecial: especial,
+                      etiqueta: especial ? "Pedido especial" : undefined,
                     }}
                     onClick={onCancelar}
                   />
                 )}
+                {/* Un cliente "creado" (también sin stock) se muestra como Recibido y se puede rechazar. */}
+                {onRechazarCliente && cliente && tienda.estado_origen === "CREADO" && (
+                  <button
+                    type="button"
+                    onClick={() => onRechazarCliente(tienda)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+                  >
+                    <XCircle size={12} />
+                    Rechazar pedido
+                  </button>
+                )}
+              </div>
+            )}
+            {especial && (
+              <div className="px-3 pt-3">
+                <ComentarioPedido comentario={tienda.comentario ?? null} />
               </div>
             )}
             <div className="space-y-1.5 px-3 py-3">
@@ -455,7 +555,10 @@ function StoreCard({ tienda, onCambiarFecha, onCancelar }: {
                       <p className="text-xs text-gray-400">{item.codigo_producto} · {item.unidad_medida}</p>
                     </div>
                   </div>
-                  <p className="text-sm text-gray-600 tabular-nums shrink-0">{item.cantidad_solicitada}</p>
+                  <p className="text-sm text-gray-600 tabular-nums shrink-0">
+                    {/* Los clientes piden en sus unidades (paquetes); aquí se muestran en unidades de SAP, como las tiendas. */}
+                    {cliente ? (Number(item.cantidad_solicitada) * (item.unidades_sap ?? 1)).toFixed(3) : item.cantidad_solicitada}
+                  </p>
                 </div>
               ))}
             </div>
@@ -470,9 +573,11 @@ interface ComparativoStockModalProps {
   comparativo: ComparativoStockItem[];
   fecha: string;
   onClose: () => void;
+  // Pedidos Especiales reutiliza este modal con su propio título.
+  titulo?: string;
 }
 
-function ComparativoStockModal({ comparativo, fecha, onClose }: ComparativoStockModalProps) {
+export function ComparativoStockModal({ comparativo, fecha, onClose, titulo = "Comparativo de stock — Pollo" }: ComparativoStockModalProps) {
   const resumen = useMemo(() => {
     let ok = 0, parcial = 0, sinStock = 0, noEncontrado = 0;
     comparativo.forEach(item => {
@@ -490,7 +595,7 @@ function ComparativoStockModal({ comparativo, fecha, onClose }: ComparativoStock
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
           <div>
-            <h3 className="text-base font-semibold text-gray-900">Comparativo de stock — Pollo</h3>
+            <h3 className="text-base font-semibold text-gray-900">{titulo}</h3>
             <p className="text-xs text-gray-500 mt-0.5">Fecha requerida: {fecha}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
@@ -555,7 +660,7 @@ interface AsignacionFifoModalProps {
   onGuardar: () => void;
 }
 
-function AsignacionFifoModal({ grupos, fecha, guardando, error, onClose, onCambiarCantidad, onGuardar }: AsignacionFifoModalProps) {
+export function AsignacionFifoModal({ grupos, fecha, guardando, error, onClose, onCambiarCantidad, onGuardar }: AsignacionFifoModalProps) {
   const resumen = useMemo(() => {
     let ok = 0, parcial = 0, sinStock = 0, noEncontrado = 0;
     grupos.forEach(g => {
@@ -590,7 +695,7 @@ function AsignacionFifoModal({ grupos, fecha, guardando, error, onClose, onCambi
 
         <div className="overflow-y-auto flex-1 px-6 py-3 space-y-4">
           {grupos.map(grupo => {
-            const totalAsignado = grupo.lineas.reduce((s, l) => s + l.cantidad_asignada, 0);
+            const totalAsignado = grupo.lineas.reduce((s, l) => s + l.cantidad_asignada * (l.factor ?? 1), 0);
             const stockRestante = grupo.stock_original - totalAsignado;
             const estado = estadoGrupoFifo(grupo);
             const cfg = ESTADO_STOCK_CFG[estado];
@@ -611,24 +716,34 @@ function AsignacionFifoModal({ grupos, fecha, guardando, error, onClose, onCambi
                 </div>
                 <div className="divide-y divide-gray-50">
                   {grupo.lineas.map(linea => {
-                    const maxPermitido = Math.min(linea.cantidad_solicitada, linea.cantidad_asignada + stockRestante);
+                    const factorLinea = linea.factor ?? 1;
+                    const disponibleLinea = factorLinea === 1 ? stockRestante : Math.floor(stockRestante / factorLinea);
+                    const maxPermitido = Math.min(linea.cantidad_solicitada, linea.cantidad_asignada + disponibleLinea);
                     return (
                       <div key={linea.detalle_id} className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm text-gray-700 truncate">{linea.nombre_tienda}</p>
-                          <p className="text-xs text-gray-400">{linea.numero_pedido} · {linea.fecha_pedido} {linea.hora_pedido}</p>
+                          <p className="text-sm text-gray-700 truncate flex items-center gap-1.5">
+                            <span className="truncate">{linea.nombre_tienda}</span>
+                            {linea.origen === "CLIENTE" && <EtiquetaCliente />}
+                            {linea.origen === "ESPECIAL" && <EtiquetaEspecial />}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {linea.numero_pedido} · {linea.fecha_pedido} {linea.hora_pedido}
+                          </p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-xs text-gray-400">Solicitó <span className="text-gray-600 tabular-nums">{linea.cantidad_solicitada}</span></span>
+                          <span className="text-xs text-gray-400">Solicitó <span className="text-gray-600 tabular-nums">{linea.cantidad_solicitada * factorLinea}</span></span>
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs text-gray-400">Asignado</span>
                             <input
                               type="number"
                               min={0}
-                              max={maxPermitido}
-                              value={linea.cantidad_asignada}
+                              step={factorLinea}
+                              max={maxPermitido * factorLinea}
+                              value={linea.cantidad_asignada * factorLinea}
                               onChange={e => {
-                                const valor = Math.max(0, Math.min(maxPermitido, parseInt(e.target.value) || 0));
+                                // Se muestra en unidades de SAP; el pedido del cliente se guarda en sus unidades (paquetes).
+                                const valor = Math.max(0, Math.min(maxPermitido, Math.floor((parseInt(e.target.value) || 0) / factorLinea)));
                                 onCambiarCantidad(grupo.codigo_producto, linea.detalle_id, valor);
                               }}
                               className="w-16 text-sm text-center border border-gray-300 rounded-lg px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#2183AE]/40 focus:border-[#2183AE] tabular-nums"
@@ -680,6 +795,12 @@ function PedidosPolloViewCompleta() {
   const [loadingBusqueda, setLoadingBusqueda] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
   const [previewRuta, setPreviewRuta] = useState<PedidoPosRuta | null>(null);
+  // Aviso si no se pudieron cargar los pedidos de clientes (las tiendas se muestran igual).
+  const [avisoClientes, setAvisoClientes] = useState<string | null>(null);
+  // Clientes externos con pedido por ruta en la fecha elegida, para el selector de ruta.
+  const [clientesPorRuta, setClientesPorRuta] = useState<Map<string, number>>(new Map());
+  // Pedidos especiales autorizados por ruta en la fecha elegida, para el selector de ruta.
+  const [especialesPorRuta, setEspecialesPorRuta] = useState<Map<string, number>>(new Map());
 
   const [rutaActual, setRutaActual] = useState<RutaPollo | null>(null);
   const [pedidoRuta, setPedidoRuta] = useState<PedidoPosRuta | null>(null);
@@ -742,6 +863,7 @@ function PedidosPolloViewCompleta() {
 
   const [pedidoCambioFecha, setPedidoCambioFecha] = useState<PedidoCambioFecha | null>(null);
   const [pedidoCancelacion, setPedidoCancelacion] = useState<PedidoCancelacion | null>(null);
+  const [clienteRechazo, setClienteRechazo] = useState<PedidoPosTienda | null>(null);
 
   // Sedes (muelles) del usuario: puede tener varias y elegir con cuál
   // trabajar. mapaSedes = a qué sede pertenece cada piloto/camión.
@@ -767,17 +889,21 @@ function PedidosPolloViewCompleta() {
   // de la ruta esté ya confirmado como recibido por la tienda.
   const handleTrasladarPiloto = async () => {
     if (!trasladoPilotoId || !trasladoCamionId || !rutaElegidaId || !fechaElegida) return;
+    if (!window.confirm("Este cambio de piloto y camión aplica a TODA la ruta en esta fecha: pedidos normales y pedidos especiales. ¿Continuar?")) return;
 
     setTrasladoGuardando(true);
     setTrasladoError(null);
 
     try {
-      await trasladarPiloto({
-        ruta_id: rutaElegidaId,
-        fecha: fechaElegida,
-        camion_id: trasladoCamionId,
-        piloto_id: Number(trasladoPilotoId),
-      });
+      await trasladarPilotoIntegrado(
+        {
+          ruta_id: rutaElegidaId,
+          fecha: fechaElegida,
+          camion_id: trasladoCamionId,
+          piloto_id: Number(trasladoPilotoId),
+        },
+        previewRuta
+      );
 
       setTrasladoAbierto(false);
       setTrasladoPilotoId("");
@@ -873,14 +999,12 @@ function PedidosPolloViewCompleta() {
       setErrorPedidos(null);
 
       try {
-        const [data, asignaciones] = await Promise.all([
-          getPedidosPos("POLLO", {
-            ruta_id: candado.ruta_id,
-            fecha_requerida: candado.fecha,
-          }),
+        const [integrado, asignaciones] = await Promise.all([
+          getPedidosPolloIntegrado(candado.ruta_id, candado.fecha),
           getAsignacionesTransporte(candado.fecha),
         ]);
-        setPedidoRuta(data.rutas[0] || null);
+        setPedidoRuta(integrado.ruta);
+        setAvisoClientes(integrado.avisoClientes);
         setAsignacionesDelDia(asignaciones);
       } catch (err) {
         setErrorPedidos(err instanceof Error ? err.message : "Error al obtener los pedidos de la ruta");
@@ -889,6 +1013,34 @@ function PedidosPolloViewCompleta() {
       }
     })();
   }, [candado, rutasDisponibles]);
+
+  // Cuántos clientes externos tiene cada ruta en la fecha elegida, para mostrarlo en el selector de ruta.
+  useEffect(() => {
+    if (candado || !fechaElegida) return;
+
+    let vigente = true;
+
+    getResumenRutasArtesano(fechaElegida)
+      .then((rutas) => {
+        if (vigente) setClientesPorRuta(new Map(rutas.filter((r) => r.total > 0).map((r) => [r.ruta_id, r.total])));
+      })
+      .catch(() => {
+        if (vigente) setClientesPorRuta(new Map());
+      });
+
+    // Y cuántos pedidos especiales autorizados lleva cada ruta.
+    getResumenRutasEspecial(fechaElegida)
+      .then((rutas) => {
+        if (vigente) setEspecialesPorRuta(new Map(rutas.filter((r) => r.total > 0).map((r) => [r.ruta_id, r.total])));
+      })
+      .catch(() => {
+        if (vigente) setEspecialesPorRuta(new Map());
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [candado, fechaElegida]);
 
   // Si cambia la ruta o la fecha elegida, invalida la búsqueda previa
   useEffect(() => {
@@ -905,11 +1057,9 @@ function PedidosPolloViewCompleta() {
     setPreviewRuta(null);
 
     try {
-      const data = await getPedidosPos("POLLO", {
-        ruta_id: rutaElegidaId,
-        fecha_requerida: fechaElegida,
-      });
-      setPreviewRuta(data.rutas[0] || null);
+      const integrado = await getPedidosPolloIntegrado(rutaElegidaId, fechaElegida);
+      setPreviewRuta(integrado.ruta);
+      setAvisoClientes(integrado.avisoClientes);
       setBusquedaRealizada(true);
     } catch (err) {
       setErrorBusqueda(err instanceof Error ? err.message : "Error al buscar pedidos");
@@ -923,8 +1073,9 @@ function PedidosPolloViewCompleta() {
   const handleRecargarTrasCambioFecha = async () => {
     if (candado) {
       try {
-        const data = await getPedidosPos("POLLO", { ruta_id: candado.ruta_id, fecha_requerida: candado.fecha });
-        setPedidoRuta(data.rutas[0] || null);
+        const integrado = await getPedidosPolloIntegrado(candado.ruta_id, candado.fecha);
+        setPedidoRuta(integrado.ruta);
+        setAvisoClientes(integrado.avisoClientes);
       } catch (err) {
         setErrorPedidos(err instanceof Error ? err.message : "Error al obtener los pedidos de la ruta");
       }
@@ -983,8 +1134,7 @@ function PedidosPolloViewCompleta() {
     setStockError(null);
 
     try {
-      const data = await getComparativoStockPollo(candado.fecha, candado.ruta_id);
-      setStockComparativo(data.comparativo);
+      setStockComparativo(await getComparativoIntegrado(candado.fecha, candado.ruta_id, pedidoRuta));
       setAsignacionFifo(null);
       setShowStockModal(true);
     } catch (err) {
@@ -1032,12 +1182,13 @@ function PedidosPolloViewCompleta() {
         }))
       );
 
-      await guardarAsignacionCantidades({ fecha: candado.fecha, asignaciones });
+      if (pedidoRuta) await guardarAsignacionIntegrada(candado.ruta_id, candado.fecha, pedidoRuta, asignaciones);
 
       setShowFifoModal(false);
 
-      const data = await getPedidosPos("POLLO", { ruta_id: candado.ruta_id, fecha_requerida: candado.fecha });
-      setPedidoRuta(data.rutas[0] || null);
+      const integrado = await getPedidosPolloIntegrado(candado.ruta_id, candado.fecha);
+      setPedidoRuta(integrado.ruta);
+      setAvisoClientes(integrado.avisoClientes);
     } catch (err) {
       setErrorGuardarAsignacion(err instanceof Error ? err.message : "Error al guardar la asignación");
     } finally {
@@ -1053,11 +1204,11 @@ function PedidosPolloViewCompleta() {
     setErrorEnviarSap(null);
 
     try {
-      const resultado = await enviarTransferenciaPollo(candado.ruta_id, candado.fecha);
+      const documento = await enviarPolloIntegrado(candado.ruta_id, candado.fecha, pedidoRuta);
 
       // Éxito: SAP liberó el candado del lado del backend, así que
       // volvemos a la pantalla de selección
-      alert(`Transferencia enviada. Documento SAP #${resultado.sap_docnum}`);
+      alert(`Transferencia enviada. Documento SAP #${documento}`);
       setCandado(null);
       setRutaActual(null);
       setPedidoRuta(null);
@@ -1071,6 +1222,15 @@ function PedidosPolloViewCompleta() {
       }
     } catch (err) {
       setErrorEnviarSap(err instanceof Error ? err.message : "Error al enviar la transferencia");
+
+      // Si parte ya salió, se refresca para ver en qué quedó cada pedido.
+      try {
+        const integrado = await getPedidosPolloIntegrado(candado.ruta_id, candado.fecha);
+        setPedidoRuta(integrado.ruta);
+        setAvisoClientes(integrado.avisoClientes);
+      } catch {
+        // El error del envío ya se muestra; la lista se actualiza al recargar.
+      }
     } finally {
       setEnviandoSap(false);
     }
@@ -1126,7 +1286,7 @@ function PedidosPolloViewCompleta() {
     setErrorResumenRuta(null);
 
     try {
-      const url = await previsualizarResumenRutaPollo(rutaId, fecha);
+      const url = await previsualizarResumenRutaPollo(rutaId, fecha, true);
       setResumenRutaUrl(url);
       setShowResumenRutaModal(true);
     } catch (err) {
@@ -1149,7 +1309,7 @@ function PedidosPolloViewCompleta() {
     setErrorQr(null);
 
     try {
-      const url = await previsualizarQrsRutaPollo(rutaId, fecha);
+      const url = await previsualizarQrsRutaPollo(rutaId, fecha, true);
       setQrUrl(url);
       setShowQrModal(true);
     } catch (err) {
@@ -1177,21 +1337,43 @@ function PedidosPolloViewCompleta() {
       // Con "Búsqueda avanzada" la fecha (o el rango) y los productos vienen
       // del modal; sin ella se usa la fecha elegida en la vista, como siempre.
       const fechaReporte = parametros.fechaDesde ?? fechaElegida;
-      const opciones = {
-        division: parametros.division,
-        muelles: parametros.muelles,
-        fechaHasta: parametros.fechaHasta,
-        productos: parametros.productos,
-      };
       const esRango = !!parametros.fechaHasta && parametros.fechaHasta > fechaReporte;
+      const incluirTiendas = parametros.incluirTiendas ?? true;
+      const incluirClientes = parametros.incluirClientes ?? false;
+      const incluirEspeciales = parametros.incluirEspeciales ?? false;
 
-      if (parametros.formato === "excel") {
-        await descargarExcelReporteDetallePollo(fechaReporte, opciones);
+      if (!incluirTiendas && !incluirEspeciales && incluirClientes) {
+        // Solo clientes externos: el reporte de pollo artesano.
+        const opcionesClientes = { fechaHasta: parametros.fechaHasta, productos: parametros.productos, muelles: parametros.muelles };
+
+        if (parametros.formato === "excel") {
+          await descargarExcelReporteDetalleArtesano(fechaReporte, opcionesClientes);
+        } else {
+          const url = await previsualizarReporteDetalleArtesano(fechaReporte, opcionesClientes);
+          setReporteTitulo(esRango ? "Detalle de Pedidos de Clientes por Rango de Fechas" : "Detalle de Pedidos de Clientes");
+          setReporteUrl(url);
+          setShowReporteModal(true);
+        }
       } else {
-        const url = await previsualizarReporteDetallePollo(fechaReporte, opciones);
-        setReporteTitulo(esRango ? "Detalle de Pedidos por Rango de Fechas" : "Detalle de Pedidos por Tienda");
-        setReporteUrl(url);
-        setShowReporteModal(true);
+        // Tiendas, especiales y clientes (los que se hayan elegido) con el formato de siempre.
+        const opciones = {
+          division: parametros.division,
+          muelles: parametros.muelles,
+          fechaHasta: parametros.fechaHasta,
+          productos: parametros.productos,
+          incluirClientes,
+          incluirEspeciales,
+          incluirTiendas,
+        };
+
+        if (parametros.formato === "excel") {
+          await descargarExcelReporteDetallePollo(fechaReporte, opciones);
+        } else {
+          const url = await previsualizarReporteDetallePollo(fechaReporte, opciones);
+          setReporteTitulo(esRango ? "Detalle de Pedidos por Rango de Fechas" : incluirClientes ? "Detalle de Pedidos por Tienda y Cliente" : "Detalle de Pedidos por Tienda");
+          setReporteUrl(url);
+          setShowReporteModal(true);
+        }
       }
 
       setShowParametrosReporte(false);
@@ -1210,9 +1392,9 @@ function PedidosPolloViewCompleta() {
 
     try {
       if (formato === "excel") {
-        await descargarExcelReporteEnTransitoPollo();
+        await descargarExcelReporteEnTransitoPollo(undefined, true, true);
       } else {
-        const url = await previsualizarReporteEnTransitoPollo();
+        const url = await previsualizarReporteEnTransitoPollo(undefined, true, true);
         setReporteTitulo("Pedidos en Tránsito — Pollo");
         setReporteUrl(url);
         setShowReporteModal(true);
@@ -1298,6 +1480,13 @@ function PedidosPolloViewCompleta() {
         </div>
       </div>
 
+      {avisoClientes && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 mb-4 flex items-start gap-2">
+          <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-800">{avisoClientes}</p>
+        </div>
+      )}
+
       {/* Pestañas de sede: solo si el usuario tiene más de una. Mismo estilo
           que las pestañas de Pedidos de Insumos - Supervisores. */}
       {muellesUsuario.length > 1 && (
@@ -1354,7 +1543,9 @@ function PedidosPolloViewCompleta() {
               >
                 <option value="">Seleccionar ruta…</option>
                 {rutasDisponibles.map(r => (
-                  <option key={r.id} value={r.id}>{r.nombre_ruta} ({r.total_tiendas} tiendas)</option>
+                  <option key={r.id} value={r.id}>
+                    {r.nombre_ruta} ({r.total_tiendas} tiendas{especialesPorRuta.get(r.id) ? ` · ${especialesPorRuta.get(r.id)} especial${especialesPorRuta.get(r.id) !== 1 ? "es" : ""}` : ""}{clientesPorRuta.get(r.id) ? ` · ${clientesPorRuta.get(r.id)} cliente${clientesPorRuta.get(r.id) !== 1 ? "s" : ""}` : ""})
+                  </option>
                 ))}
               </select>
             </div>
@@ -1407,7 +1598,7 @@ function PedidosPolloViewCompleta() {
           {previewRuta && previewRuta.tiendas.length > 0 && (
             <div className="mb-4">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
-                <p className="text-xs text-gray-400">{previewRuta.tiendas.length} tienda{previewRuta.tiendas.length !== 1 ? "s" : ""} encontradas</p>
+                <p className="text-xs text-gray-400">{textoConteo(previewRuta.tiendas, "encontradas")}</p>
                 <EstadoPedidoBadge estado={previewRuta.estado_general} />
                 {previewRuta.sap_docnum && (
                   <span className="text-xs text-gray-400">Doc. SAP: <span className="text-gray-600 font-medium">{previewRuta.sap_docnum}</span></span>
@@ -1458,6 +1649,11 @@ function PedidosPolloViewCompleta() {
                     <div className="mt-3 p-3 border border-yellow-600 rounded-lg bg-amber-50/50 space-y-2">
                       <p className="text-xs font-medium text-amber-700">
                         Cambia el piloto/camión de este envío en tránsito, sin alterar nada más.
+                      </p>
+                      <p className="text-xs text-amber-800 bg-amber-100/70 border border-amber-200 rounded-md px-2.5 py-1.5 flex items-start gap-1.5">
+                        <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                        Es el mismo camión de la ruta: el cambio aplica a todos los pedidos de esta ruta y fecha, tanto los pedidos
+                        normales como los pedidos especiales.
                       </p>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <div className="flex-1 min-w-0">
@@ -1516,7 +1712,7 @@ function PedidosPolloViewCompleta() {
               )}
               <div className="space-y-2">
                 {previewRuta.tiendas.map(tienda => (
-                  <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} />
+                  <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} onRechazarCliente={setClienteRechazo} />
                 ))}
               </div>
             </div>
@@ -1705,10 +1901,10 @@ function PedidosPolloViewCompleta() {
               )}
 
               <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-                <p className="text-xs text-gray-400 mb-3">{pedidoRuta.tiendas.length} tienda{pedidoRuta.tiendas.length !== 1 ? "s" : ""}</p>
+                <p className="text-xs text-gray-400 mb-3">{textoConteo(pedidoRuta.tiendas)}</p>
                 <div className="space-y-2.5">
                   {pedidoRuta.tiendas.map(tienda => (
-                    <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} />
+                    <StoreCard key={tienda.pedido_id} tienda={tienda} onCambiarFecha={setPedidoCambioFecha} onCancelar={setPedidoCancelacion} onRechazarCliente={setClienteRechazo} />
                   ))}
                 </div>
               </div>
@@ -1732,6 +1928,23 @@ function PedidosPolloViewCompleta() {
         onClose={() => setPedidoCancelacion(null)}
         onCancelado={handleRecargarTrasCambioFecha}
       />
+
+      {clienteRechazo && (
+        <RechazarClienteModal
+          pedido={{
+            id: clienteRechazo.pedido_id,
+            serie: (clienteRechazo as ClienteRutaArtesano).serie,
+            numero_pedido: clienteRechazo.numero_pedido,
+            cliente_nombre: clienteRechazo.nombre_tienda ?? "",
+          }}
+          rechazar={rechazarPedidoRutaArtesano}
+          onClose={() => setClienteRechazo(null)}
+          onRechazado={() => {
+            setClienteRechazo(null);
+            handleRecargarTrasCambioFecha();
+          }}
+        />
+      )}
 
       {showFifoModal && asignacionFifo && (
         <AsignacionFifoModal
@@ -1770,6 +1983,7 @@ function PedidosPolloViewCompleta() {
           tipoPedido="POLLO"
           fecha={fechaElegida}
           mostrarDivision
+          mostrarTipos
           cargando={cargandoReporte}
           error={errorReporte}
           onGenerar={handleGenerarReporte}

@@ -725,10 +725,21 @@ export function FixedAssetsView({ onBack }: FixedAssetsViewProps) {
                 )}
                 {!loadingCatalogo && !catalogoError && catalogoFiltrado.length > 0 && (
                   <div className="border border-gray-200 rounded-lg divide-y divide-gray-200 max-h-[420px] overflow-y-auto">
-                    {catalogoFiltrado.map((categoria) => {
+                    {catalogoFiltrado.map((categoria, index) => {
                       const abierta = categoriasAbiertas.has(categoria.id) || filtroCatalogo.trim() !== "";
+                      // Los grupos de Core vienen después de los de SAP: antes
+                      // del primero se pone una separación para distinguirlos.
+                      const esPrimerGrupoCore =
+                        categoria.origen === "CORE" && (index === 0 || catalogoFiltrado[index - 1].origen !== "CORE");
                       return (
                         <div key={categoria.id}>
+                          {esPrimerGrupoCore && (
+                            <div className={`px-3 pb-1.5 bg-white border-b border-gray-200 ${index === 0 ? "pt-2" : "pt-4"}`}>
+                              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                                Grupos adicionales
+                              </span>
+                            </div>
+                          )}
                           <button
                             type="button"
                             onClick={() => toggleCategoria(categoria.id)}
