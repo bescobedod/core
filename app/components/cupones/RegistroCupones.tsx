@@ -1,0 +1,264 @@
+import { useEffect, useState, useMemo } from "react";
+import { Cross, Loader2, Ticket, X } from "lucide-react";
+import { getCupones, Cupon, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
+import { Input } from "@/app/ui/input";
+import { Download, Check } from "lucide-react";
+import { Button } from "@/app/ui/button";
+import { descargarCupon } from "./DescargarCupon";
+
+type HistorialCuponesProps = {
+  tipo: string;
+};
+
+
+const formatoFecha = (fecha: string | Date) =>
+  fecha ? new Date(fecha).toLocaleDateString("es-GT", { timeZone: "UTC" }) : "—";
+
+const formatoMonto = new Intl.NumberFormat("es-GT", { style: "currency", currency: "GTQ" });
+const FILTROS_VACIOS = { serie: "", numero: "", verificador: "", desde: "", hasta: "" };
+
+const contiene = (valor: string | null, busqueda: string) =>
+  String(valor ?? "").toLowerCase().includes(busqueda.trim().toLowerCase());
+
+
+export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
+  const [cupones, setCupones] = useState<Cupon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [actualizando, setActualizando] = useState<string | null>(null);
+  const [errorUpdate, setErrorUpdate] = useState<string | null>(null);
+
+  const handleActualizar = async (id: string, status: string) => {
+    setActualizando(id);
+    setErrorUpdate(null);
+
+    try {
+      await updateCupon({ id, status });
+
+      // actualiza solo ese cupón en la lista
+      setCupones((prev) =>
+        prev.map((c) => (String(c.id) === id ? { ...c, status } : c))
+      );
+    } catch (err) {
+      setErrorUpdate(err instanceof Error ? err.message : "No se pudo actualizar el cupón");
+    } finally {
+      setActualizando(null);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    const consultar = tipo == "aprobador" ? getCuponesPorAprobar : getCupones;
+
+    consultar(page, controller.signal)
+      .then((r) => {
+        if (controller.signal.aborted) return;
+        setCupones(r.data);
+        setTotalPages(r.totalPages);
+        setTotal(r.total);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [page]);
+
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+
+  const filtrados = useMemo(
+    () =>
+      cupones.filter((c) => {
+        const fecha = `${new Date(c.fecha_inicio).toLocaleDateString('es-GT')}`
+
+        return (
+          contiene(c.serie, filtros.serie) &&
+          contiene(c.id, filtros.numero) &&
+          contiene(c.verificador, filtros.verificador) &&
+          (!filtros.desde || (fecha !== "" && fecha >= filtros.desde)) &&
+          (!filtros.hasta || (fecha !== "" && fecha <= filtros.hasta))
+        );
+      }),
+    [cupones, filtros]
+  );
+
+  const cambiarFiltro = (campo: keyof typeof FILTROS_VACIOS, valor: string) =>
+    setFiltros((prev) => ({ ...prev, [campo]: valor }));
+
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-8">
+        <Loader2 className="h-8 w-8 animate-spin text-[#2183AE]" />
+      </div>
+    );
+  }
+
+  if (error) return <p className="text-sm text-red-600">{error}</p>;
+
+  if (cupones.length === 0) {
+    return (
+      <div className="text-center py-8 text-gray-500">
+        <Ticket className="h-12 w-12 mx-auto mb-2 opacity-30" />
+        <p className="text-sm">No hay cupones solicitados</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {(["serie", "numero", "verificador"] as const).map((campo) => (
+          <label key={campo} className="text-xs text-gray-600">
+            {{ serie: "Serie", numero: "Número", verificador: "Verificador" }[campo]}
+            <Input value={filtros[campo]} onChange={(e) => cambiarFiltro(campo, e.target.value)} />
+          </label>
+        ))}
+        <label className="text-xs text-gray-600">
+          Desde
+          <Input type="date" value={filtros.desde} onChange={(e) => cambiarFiltro("desde", e.target.value)} />
+        </label>
+        <label className="text-xs text-gray-600">
+          Hasta
+          <Input type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} />
+        </label>
+        <button
+          type="button"
+          onClick={() => setFiltros(FILTROS_VACIOS)}
+          className="self-end h-9 text-sm text-[#2183AE] hover:underline"
+        >
+          Limpiar filtros
+        </button>
+      </div>
+
+      <p className="text-xs text-gray-500">
+        Mostrando {filtrados.length} de {cupones.length}
+      </p>
+
+      <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+        {filtrados.length === 0 && (
+          <p className="text-sm text-center text-gray-500 py-8">
+            Ningún cupón coincide con los filtros
+          </p>
+        )}
+
+        {filtrados.map((cupon) => (
+          <div key={cupon.id} className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg p-3">
+            <div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  <dt className="text-gray-500">Serie:</dt>
+                  <dd className="font-medium text-gray-900">{cupon.serie}</dd>
+
+                  <dt className="text-gray-500">Número:</dt>
+                  <dd className="font-medium text-gray-900">{cupon.id}</dd>
+
+                  <dt className="text-gray-500">Verificador:</dt>
+                  <dd className="font-medium text-gray-900 font-mono break-all">
+                    {cupon.verificador}
+                  </dd>
+                </dl>
+
+
+
+
+              <p className="text-xs text-gray-600">
+                Vigencia: {formatoFecha(cupon.fecha_inicio)} al {formatoFecha(cupon.fecha_vencimiento)}
+              </p>
+              <p className="text-xs text-gray-600">Solicitante: {cupon.usuarioS?.first_name + " " + cupon.usuarioS?.second_last_name}</p>
+
+              <p className="text-xs text-gray-600">Aprobador: {cupon.usuarioA?.first_name + " " + cupon.usuarioA?.second_last_name}</p>
+              <p className="text-xs text-gray-600">Motivo: {cupon.motivo}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-semibold text-gray-900">
+                {formatoMonto.format(Number(cupon.monto))}
+              </p>
+              <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
+              <br />
+              {cupon.status == "APROBADO" &&
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => descargarCupon(cupon)}
+                aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
+                title="Descargar cupón"
+                className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+              >
+                <Download className="h-4 w-4" />
+              </Button>}
+              {tipo === "aprobador" && cupon.status === "PENDIENTE" && (
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={actualizando !== null}
+                    onClick={() => handleActualizar(String(cupon.id), "APROBADO")}
+                    className="border border-green-600 bg-green-600 text-white hover:bg-white hover:text-green-600"
+                  >
+                    {actualizando === String(cupon.id) ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4 mr-1" />
+                    )}
+                    Aprobar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={actualizando !== null}
+                    onClick={() => handleActualizar(String(cupon.id), "DENEGADO")}
+                    className="border border-red-600 bg-red-600 text-white hover:bg-white hover:text-red-600"
+                  >
+                    {actualizando === String(cupon.id) ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <X className="h-4 w-4 mr-1" />
+                    )}
+                    Denegar
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => setPage((p) => p - 1)}
+        >
+          Anterior
+        </Button>
+
+        <span className="text-xs text-gray-600">
+          Página {page} de {totalPages} ({total} cupones)
+        </span>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={page >= totalPages}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          Siguiente
+        </Button>
+      </div>
+
+    </div>
+  );
+}

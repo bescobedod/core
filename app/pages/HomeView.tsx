@@ -15,6 +15,11 @@ import {
 } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
+import { Input } from "../ui/input";
+
+const FILTROS_VACIOS = { nombre_menu: "" };
+const contiene = (valor: string | null, busqueda: string) =>
+  String(valor ?? "").toLowerCase().includes(busqueda.trim().toLowerCase());
 
 const viewMap: Record<string, string> = {
   PedidosPolloView: "pedidos",
@@ -56,7 +61,7 @@ function getIcon(name: string) {
   return Icons.Circle;
 }
 
-export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
+export function HomeView({ onNavigate }: { onNavigate: (v: any) => void; }) {
   const [menus, setMenus] = useState<MenuModel[]>([]);
   const [actualizaInfo, setActualizaInfo] = useState<boolean>(true);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -64,7 +69,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
   const [emailError, setEmailError] = useState("");
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [showUpdateErrorModal, setShowUpdateErrorModal] = useState(false);
-
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const PUBLIC_EMAIL_DOMAINS = [
     "gmail.com",
     "outlook.com",
@@ -90,6 +95,20 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
     () => isCorporateEmail(email),
     [email]
   );
+
+  const filtrados = useMemo(
+    () =>
+      menus.filter((c) => {
+
+        return (
+          contiene(c.nombre, filtros.nombre_menu)
+
+        );
+      }),
+    [menus, filtros]
+  );
+  const cambiarFiltro = (campo: keyof typeof FILTROS_VACIOS, valor: string) =>
+    setFiltros((prev) => ({ ...prev, [campo]: valor }));
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -136,7 +155,7 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
       .then(setMenus)
       .catch(console.error);
   }, []);
-  
+
   return (
     <div className="flex items-center justify-center min-h-[calc(100vh-12rem)] py-6">
       <div className="max-w-4xl w-full">
@@ -145,17 +164,23 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
           <p className="text-gray-600 text-base sm:text-lg">
             Selecciona una opción para comenzar
           </p>
+          {(["nombre_menu"] as const).map((campo) => (
+            <label key={campo} className="text-xs text-gray-600">
+              {{ nombre_menu: "Buscar menu por nombre" }[campo]}
+              <Input value={filtros[campo]} onChange={(e) => cambiarFiltro(campo, e.target.value)} />
+            </label>
+          ))}
         </div>
         <div className="flex flex-wrap justify-center gap-6 sm:gap-8">
-          {menus.filter(m => m.visible).map(m => {
+          {filtrados.filter(m => m.visible).map(m => {
             const Icon = getIcon(m.icono);
             const view = viewMap[m.nombre_menu ?? ""] ?? "home";
             console.log(view)
             return (
               <button
-              key={m.id_menu}
-              onClick={() => onNavigate(view)}
-              className="group bg-white rounded-2xl p-6 sm:p-8 shadow-xl border border-gray-200 hover:shadow-2xl hover:border-[#2183AE] transition-all duration-300 transform hover:-translate-y-1 w-full sm:w-[calc(50%-1rem)]"
+                key={m.id_menu}
+                onClick={() => onNavigate(view)}
+                className="group bg-white rounded-2xl p-6 sm:p-8 shadow-xl border border-gray-200 hover:shadow-2xl hover:border-[#2183AE] transition-all duration-300 transform hover:-translate-y-1 w-full sm:w-[calc(50%-1rem)]"
               >
                 <div className="flex flex-col items-center text-center">
                   <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-r from-[#2183AE] to-[#1a6a8f] rounded-2xl flex items-center justify-center mb-4 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
@@ -173,13 +198,13 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
       </div>
       {!actualizaInfo && (
         <Dialog
-        open={showUpdateModal}
-        onOpenChange={setShowUpdateModal}
+          open={showUpdateModal}
+          onOpenChange={setShowUpdateModal}
         >
           <DialogContent
-          onInteractOutside={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => e.preventDefault()}
-          className="sm:max-w-md bg-white"
+            onInteractOutside={(e) => e.preventDefault()}
+            onEscapeKeyDown={(e) => e.preventDefault()}
+            className="sm:max-w-md bg-white"
           >
             <DialogHeader>
               <DialogTitle className="text-center">
@@ -194,16 +219,15 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
                 Correo
               </Label>
               <input
-              id="correo"
-              type="email"
-              value={email}
-              onChange={handleEmailChange}
-              placeholder="Escribe tu correo..."
-              className={`w-full px-4 py-3 rounded-lg border ${
-                emailError
+                id="correo"
+                type="email"
+                value={email}
+                onChange={handleEmailChange}
+                placeholder="Escribe tu correo..."
+                className={`w-full px-4 py-3 rounded-lg border ${emailError
                   ? "border-red-500"
                   : "border-gray-300"
-              }`}
+                  }`}
               />
               {emailError && (
                 <p className="mt-2 text-sm text-red-600">
@@ -212,9 +236,9 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void;}) {
               )}
             </div>
             <Button
-            disabled={!canUpdate}
-            onClick={handleActualizar}
-            className="w-full"
+              disabled={!canUpdate}
+              onClick={handleActualizar}
+              className="w-full"
             >
               Actualizar
             </Button>
