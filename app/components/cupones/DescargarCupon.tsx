@@ -139,7 +139,7 @@ export async function descargarCupon(cupon: Cupon) {
   doc.text("VALE A:", 4, 65);
 
   doc.text(
-   `Autorizado por: ${[
+   `${cupon.usuarioS?.codigo_user}: ${[
       cupon.usuarioS?.first_name,
       cupon.usuarioS?.second_name,
       cupon.usuarioS?.first_last_name,

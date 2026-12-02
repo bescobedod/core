@@ -25,6 +25,7 @@ export type CampoCupon =
 
 
 interface CuponBaseFormProps {
+  tipo: string;
   serieDefault?: string;
   campos: CampoCupon[];
   montoMax?: number;
@@ -34,7 +35,14 @@ interface CuponBaseFormProps {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const emailValido = (v: string) => EMAIL_REGEX.test(v.trim());
 
+const today = new Date();
+const numberOfDaysToAdd = 3;
+const date = today.setDate(today.getDate() + numberOfDaysToAdd); 
+const defaultValue = new Date(date).toISOString().split('T')[0] 
+
+
 export default function CuponBaseForm({
+  tipo,
   serieDefault = "",
   campos,
   montoMax = 2000,
@@ -44,23 +52,22 @@ export default function CuponBaseForm({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [solicitud, setSolicitud] = useState<CuponInternoPayload | null>(null);
-  const [messageModal, setMessageModal] = useState<{
-    title: string; message: string; type: "success" | "error";
-  } | null>(null);
-
   const [empresaId, setEmpresaId] = useState("");
   const [nombreEmpleado, setNombreEmpleado] = useState("");
   const [motivo, setMotivo] = useState("");
-  const [monto, setMonto] = useState("");
-  const [fechaInicio, setFechaInicio] = useState("");
-  const [fechaFin, setFechaFin] = useState("");
-  const [cantidad, setCantidad] = useState("");
+  const [monto, setMonto] = useState("0");
+  const [fechaInicio, setFechaInicio] = useState(defaultValue);
+  const [fechaFin, setFechaFin] = useState(defaultValue);
+  const [cantidad, setCantidad] = useState("1");
   const [emailSolicitante, setEmailSolicitante] = useState("");
   const [emailAprobador, setEmailAprobador] = useState("");
-
+  const [tipoc, setTipoc] = useState(tipo);
   const [serie, setSerie] = useState(serieDefault);
-  const [documento, setDocumento] = useState("");
-  const [portador, setPortador] = useState("");
+  const [documento, setDocumento] = useState("Verificar DPI");
+  const [portador, setPortador] = useState("Al Portador");
+  const [messageModal, setMessageModal] = useState<{
+    title: string; message: string; type: "success" | "error";
+  } | null>(null);
 
 
   const ver = (c: CampoCupon) => campos.includes(c);
@@ -97,7 +104,7 @@ export default function CuponBaseForm({
     let activo = true;
     (async () => {
       try {
-        const aprobador = await getAprobador("1", controller.signal);
+        const aprobador = await getAprobador(controller.signal);
         if (!activo) return;
         setEmailAprobador(aprobador.mail_jefe ?? "");
         setEmailSolicitante(aprobador.mail_solicitante ?? "");
@@ -143,6 +150,7 @@ export default function CuponBaseForm({
     const mont = Number(monto);
 
     setSolicitud({
+      tipo: tipo.toUpperCase(),
       serie: ver("serie") ? serie.trim() : serieDefault,
       empresaId,
       nombreEmpleado: nombreEmpleado.trim(),
@@ -186,7 +194,8 @@ export default function CuponBaseForm({
           {ver("serie") && (
             <label className="min-w-0">
               <span className={labelClass}>Serie</span>
-              <Input type="text" value={serie} onChange={(e) => setSerie(e.target.value)} />
+              <Input type="text" value={serie} onChange={(e) => setSerie(e.target.value)}
+                maxLength={10} />
             </label>
           )}
 
@@ -219,8 +228,16 @@ export default function CuponBaseForm({
 
           {ver("motivo") && (
             <label className="min-w-0">
-              <span className={labelClass}>Motivo del vale</span>
-              <Input type="text" value={motivo} maxLength={60}
+              <span className={labelClass}>
+                {tipo === "DONACION" ? (
+                  <span>Concepto de la donación</span>
+                ) : (
+                  <span>Motivo del vale</span>
+                )}
+
+
+              </span>
+              <Input type="text" value={motivo} maxLength={100}
                 onChange={(e) => setMotivo(e.target.value)} />
             </label>
           )}
@@ -286,18 +303,20 @@ export default function CuponBaseForm({
             </label>
           )}
 
-          {ver("cantidad") && (
-            <label className="min-w-0">
-              <span className={labelClass}>Cantidad</span>
-              <Input type="number" min="1" step="1" value={cantidad}
-                onChange={(e) => setCantidad(e.target.value)} />
-            </label>
-          )}
-
 
           {ver("email_solicitante") && (
             <label className="min-w-0">
-              <span className={labelClass}>Correo notificacion solicitud</span>
+              <span className={labelClass}>
+                {(tipoc === "EXTERNO" || tipoc === "DONACION") && (
+                  <span>Correo llegada cupón</span>
+                )}
+                {tipoc === "INTERNO" && (
+                  <span>Correo notificacion status cupon</span>
+                )}
+
+
+
+              </span>
               <Input type="email" value={emailSolicitante} maxLength={60}
                 onChange={(e) => setEmailSolicitante(e.target.value)} />
             </label>
@@ -320,14 +339,19 @@ export default function CuponBaseForm({
         <div className="flex gap-2 pt-4 border-t border-gray-200">
           <button type="submit"
             className="px-4 py-2 rounded-lg bg-[#2183AE] text-white hover:bg-[#1a6a8f] disabled:opacity-50">
-            Solicitar cupón
+            {(tipoc === "EXTERNO" || tipoc === "DONACION") && (
+              <span>Creación de cupon</span>
+            )}
+            {tipoc === "INTERNO" && (
+              <span>Solicitud de cupon</span>
+            )}
           </button>
         </div>
       </form>
 
       {solicitud && (
         <ModalAprobador
-          empresaId={solicitud.empresaId}
+          tipo={tipo}
           onConfirmar={handleConfirmar}
           onCerrar={() => setSolicitud(null)}
         />

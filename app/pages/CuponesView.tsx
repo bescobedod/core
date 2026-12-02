@@ -1,16 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Ticket, Plus, X, Eye, Check } from "lucide-react";
 import CuponForm from "../components/cupones/form/CuponForm";
 import { Button } from "../ui/button";
 import RegistroCupones from "../components/cupones/RegistroCupones";
+import { getAreaCupon } from "../api/CuponApi";
 
 interface CuponProps {
   onBack: () => void;
 }
 
-export function CuponView({ onBack }: CuponProps) {
-  const [segment, setSegment] = useState<"inicio" | "crear" | "historial" | "aprobaciones">("inicio");
 
+
+export function CuponView({ onBack }: CuponProps) {
+  const [segment, setSegment] = useState<"inicio" | "crear" | "historial" | "aprobaciones" | "consultas">("inicio");
+
+  const [area, setArea] = useState<string>("*");
+
+
+  useEffect(() => {
+    getAreaCupon()
+      .then(setArea)
+      .catch(console.error);
+  }, []);
 
 
   return (
@@ -43,7 +54,7 @@ export function CuponView({ onBack }: CuponProps) {
                 </Button>
               </div>
 
-              <CuponForm />
+              <CuponForm area={area} />
             </div>
           )}
 
@@ -75,6 +86,17 @@ export function CuponView({ onBack }: CuponProps) {
 
               </div>
               <RegistroCupones tipo="aprobador" />
+
+            </div>
+          )}
+
+          {segment == "consultas" && (
+            <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
+                <h3 className="font-semibold text-gray-900">Consulta cupones</h3>
+
+              </div>
+              <RegistroCupones tipo="solicitante" />
 
             </div>
           )}
@@ -112,6 +134,20 @@ export function CuponView({ onBack }: CuponProps) {
               <h3 className="font-semibold text-gray-900">Revisar historial</h3>
               <Button
                 onClick={() => setSegment("historial")}
+                size="sm"
+                aria-label="Ver cupones"
+                className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            </div>
+            <br />
+
+            <hr></hr>
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-gray-900">Consultar cupones</h3>
+              <Button
+                onClick={() => setSegment("consultas")}
                 size="sm"
                 aria-label="Ver cupones"
                 className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"

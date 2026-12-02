@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { getAprobador } from "@/app/api/CuponApi";
 
 interface Props {
-    empresaId: string;
+    tipo: string;
     onConfirmar: () => Promise<void>;
     onCerrar: () => void;
 }
 
-export default function ModalAprobador({ empresaId, onConfirmar, onCerrar }: Props) {
+export default function ModalAprobador({ tipo, onConfirmar, onCerrar }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [aprobador, setAprobador] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ export default function ModalAprobador({ empresaId, onConfirmar, onCerrar }: Pro
 
         const fetchAprobador = async () => {
             try {
-                const data = await getAprobador(empresaId, controller.signal);
+                const data = await getAprobador(controller.signal);
                 if (!controller.signal.aborted) setAprobador(data.nombre);
             } catch {
                 if (!controller.signal.aborted) setError("No se pudo obtener el aprobador");
@@ -38,7 +38,7 @@ export default function ModalAprobador({ empresaId, onConfirmar, onCerrar }: Pro
 
         fetchAprobador();
         return () => controller.abort();
-    }, [empresaId]);
+    }, [tipo]);
 
     const handleConfirmar = async () => {
         setError(null);
@@ -69,18 +69,39 @@ export default function ModalAprobador({ empresaId, onConfirmar, onCerrar }: Pro
             <h2 id="modal-aprobador-titulo" className="mb-4 text-lg font-semibold text-gray-800">
                 Confirmar solicitud
             </h2>
+            {tipo === "INTERNO" && (
+                <>
+                    {loading && (
+                        <p className="text-sm text-gray-500">
+                            Consultando aprobador…
+                        </p>
+                    )}
 
-            {loading && <p className="text-sm text-gray-500">Consultando aprobador…</p>}
+                    {!loading && aprobador && (
+                        <p className="text-sm text-gray-700">
+                            Se enviará una solicitud a su jefe inmediato: <strong>{aprobador}</strong>
+                        </p>
+                    )}
 
-            {!loading && aprobador && (
-                <p className="text-sm text-gray-700">
-                    Se enviara una solicitud a su jefe inmediato: <strong>{aprobador}</strong>
-                </p>
+                    {!loading && !aprobador && !error && (
+                        <p className="text-sm text-gray-700">
+                            No se encontró un aprobador.
+                        </p>
+                    )}
+                </>
             )}
 
-            {!loading && !aprobador && !error && (
-                <p className="text-sm text-gray-700">No se encontró un aprobador.</p>
+            {tipo === "DONACION" && (
+                <p className="text-sm text-gray-700">Proceder con la creación de la donacion</p>
+
             )}
+
+            {tipo === "EXTERNO" && (
+                <p className="text-sm text-gray-700">Proceder con la creación del vale externo</p>
+            )}
+
+
+
 
             {error && (
                 <p role="alert" className="mt-2 text-sm text-red-600">

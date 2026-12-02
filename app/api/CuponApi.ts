@@ -7,6 +7,7 @@ export interface AprobadorModel {
 }
 
 export type CuponInternoPayload = {
+    tipo: string,    
     serie: string,
     empresaId: string;
     nombreEmpleado: string;
@@ -38,8 +39,7 @@ async function leerRespuesta<T>(res: Response, accion: string): Promise<T> {
     return data as T;
 }
 
-export async function getAprobador(
-    empresaId: string,
+export async function getAprobador(   
     signal?: AbortSignal
 ): Promise<AprobadorModel> {
     const res = await authFetch(`/cupones/aprobador`);
@@ -146,4 +146,18 @@ export async function updateCupon(
     });
 
     return leerRespuesta<SolicitudCuponResponse>(res, "solicitar el cupón");
+}
+
+
+export async function getAreaCupon(
+    signal?: AbortSignal
+): Promise<string> {
+    const res = await authFetch("/cupones/area", { signal });
+    const json = await res.json().catch(() => null);
+
+    if (!res.ok) {
+        throw new Error(json?.message ?? `Error ${res.status} al consultar el área`);
+    }
+
+    return json.area;
 }

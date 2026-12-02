@@ -3,8 +3,9 @@ import CuponBaseForm from "./CuponBaseForm";
 export default function CuponDonacionForm() {
   return (
     <CuponBaseForm
+      tipo="DONACION"
       serieDefault="DONACION"
-      campos={["motivo","monto"]}
+      campos={["motivo","monto","fechaInicio","fechaFin"]}
       nombreReadOnly
     />
   );
