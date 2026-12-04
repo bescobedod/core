@@ -2,12 +2,12 @@ import { authFetch } from '../utils/auth-fetch';
 
 export interface AprobadorModel {
     nombre: string;
-    mail_jefe:string;
-    mail_solicitante:string;
+    mail_jefe: string;
+    mail_solicitante: string;
 }
 
 export type CuponInternoPayload = {
-    tipo: string,    
+    tipo: string,
     serie: string,
     empresaId: string;
     nombreEmpleado: string;
@@ -39,7 +39,7 @@ async function leerRespuesta<T>(res: Response, accion: string): Promise<T> {
     return data as T;
 }
 
-export async function getAprobador(   
+export async function getAprobador(
     signal?: AbortSignal
 ): Promise<AprobadorModel> {
     const res = await authFetch(`/cupones/aprobador`);
@@ -83,6 +83,7 @@ export type CuponUsuario = {
 
 export type Cupon = {
     id: string;
+    tipo: string;
     serie: string;
     numero: string;
     verificador: string | null;
@@ -96,40 +97,16 @@ export type Cupon = {
     status: string;
     usuarioS?: CuponUsuario | null;
     usuarioA?: CuponUsuario | null;
+    documento: string;
+    portador: string;
 };
-
-export async function getCupones(
-    page = 1,
-    signal?: AbortSignal
-): Promise<CuponesPagina> {
-    const res = await authFetch(`/cupones?page=${page}&limit=10&tipo=solicitante`, { signal });
-    const json = await res.json().catch(() => null);
-
-    if (!res.ok) throw new Error(json?.error ?? `Error ${res.status} al consultar los cupones`);
-
-    return json;
-}
-
-
-export async function getCuponesPorAprobar(
-    page = 1,
-    signal?: AbortSignal
-): Promise<CuponesPagina> {
-    const res = await authFetch(`/cupones?page=${page}&limit=10&tipo=aprobador`, { signal });
-    const json = await res.json().catch(() => null);
-
-    if (!res.ok) throw new Error(json?.error ?? `Error ${res.status} al consultar los cupones`);
-
-    return json;
-}
-
 
 
 //Actualizar estatus cupon
 
 export type CuponUpdatePayload = {
     id: string,
-    status: string,   
+    status: string,
 };
 
 
@@ -160,4 +137,79 @@ export async function getAreaCupon(
     }
 
     return json.area;
+}
+
+
+
+export interface FiltrosCupon {
+    serie?: string;
+    numero?: string;
+    verificador?: string;
+    desde?: string;
+    hasta?: string;
+}
+
+export type TipoConsulta = "general" | "solicitante" | "aprobador";
+
+export async function consultarCupones(
+    page = 1,
+    signal?: AbortSignal,
+    filtros?: FiltrosCupon,
+    tipoConsulta: TipoConsulta = "general"
+): Promise<CuponesPagina> {
+
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: "10",
+        tipoConsulta
+    });
+
+    Object.entries(filtros ?? {}).forEach(([key, value]) => {
+        if (value?.trim()) {
+            const backendKey = key === "numero" ? "id" : key;
+            params.append(backendKey, value.trim());
+        }
+    });
+
+    const res = await authFetch(
+        `/cupones/all?${params.toString()}`,
+        { signal }
+    );
+
+    const json = await res.json().catch(() => null);
+
+    if (!res.ok) {
+        return {       
+            total: 0,
+            page: 1,
+            totalPages: 0,
+            data: []
+        };
+    }
+
+    return json;
+}
+
+export async function getCupones(
+    page = 1,
+    signal?: AbortSignal,
+    filtros?: FiltrosCupon
+): Promise<CuponesPagina> {
+    return consultarCupones(page, signal, filtros, "general");
+}
+
+export async function getCuponesPorSolicitante(
+    page = 1,
+    signal?: AbortSignal,
+    filtros?: FiltrosCupon
+): Promise<CuponesPagina> {
+    return consultarCupones(page, signal, filtros, "solicitante");
+}
+
+export async function getCuponesPorAprobar(
+    page = 1,
+    signal?: AbortSignal,
+    filtros?: FiltrosCupon
+): Promise<CuponesPagina> {
+    return consultarCupones(page, signal, filtros, "aprobador");
 }

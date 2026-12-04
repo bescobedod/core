@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Ticket, Plus, X, Eye, Check } from "lucide-react";
+import { Ticket, Plus, X, Eye, Check, HistoryIcon } from "lucide-react";
 import CuponForm from "../components/cupones/form/CuponForm";
 import { Button } from "../ui/button";
 import RegistroCupones from "../components/cupones/RegistroCupones";
@@ -10,6 +10,8 @@ interface CuponProps {
 }
 
 
+
+const AREAS_CONSULTAS = ["Desarrollo e Innovación","Mercadeo"];
 
 export function CuponView({ onBack }: CuponProps) {
   const [segment, setSegment] = useState<"inicio" | "crear" | "historial" | "aprobaciones" | "consultas">("inicio");
@@ -71,7 +73,12 @@ export function CuponView({ onBack }: CuponProps) {
           {segment == "historial" && (
             <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
-                <h3 className="font-semibold text-gray-900">Historial de cupones</h3>
+                <h3 className="font-semibold text-gray-900">
+                  Historial de cupones
+                   <br></br>
+                  <small>Sección para consultar todos los cupones solicitados</small>  
+                  
+                </h3>
 
               </div>
               <RegistroCupones tipo="solicitante" />
@@ -82,7 +89,11 @@ export function CuponView({ onBack }: CuponProps) {
           {segment == "aprobaciones" && (
             <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
-                <h3 className="font-semibold text-gray-900">Aprobaciones de cupones</h3>
+                <h3 className="font-semibold text-gray-900">
+                  Aprobaciones de cupones
+                  <br></br>
+                  <small>Sección para aprobar</small>  
+                </h3>
 
               </div>
               <RegistroCupones tipo="aprobador" />
@@ -93,10 +104,15 @@ export function CuponView({ onBack }: CuponProps) {
           {segment == "consultas" && (
             <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
-                <h3 className="font-semibold text-gray-900">Consulta cupones</h3>
+                <h3 className="font-semibold text-gray-900">
+                  Consulta cupones <br></br>
+                  <small>Sección para consultar todos los cupones solicitados</small>  
+                </h3>
 
               </div>
-              <RegistroCupones tipo="solicitante" />
+              {AREAS_CONSULTAS.includes(area) &&(      <RegistroCupones tipo="consulta" />)}
+              {!AREAS_CONSULTAS.includes(area) &&(     <RegistroCupones tipo="solicitante" />)}
+        
 
             </div>
           )}
@@ -117,7 +133,10 @@ export function CuponView({ onBack }: CuponProps) {
             <br />
             <hr></hr>
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">Aprobar cupones</h3>
+              <h3 className="font-semibold text-gray-900">
+                Aprobar cupones
+                
+              </h3>
               <Button
                 onClick={() => setSegment("aprobaciones")}
                 size="sm"
@@ -129,21 +148,10 @@ export function CuponView({ onBack }: CuponProps) {
             </div>
             <br />
 
-            <hr></hr>
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">Revisar historial</h3>
-              <Button
-                onClick={() => setSegment("historial")}
-                size="sm"
-                aria-label="Ver cupones"
-                className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
-              >
-                <Eye className="h-4 w-4" />
-              </Button>
-            </div>
-            <br />
+          
 
             <hr></hr>
+          
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-900">Consultar cupones</h3>
               <Button
@@ -155,9 +163,10 @@ export function CuponView({ onBack }: CuponProps) {
                 <Eye className="h-4 w-4" />
               </Button>
             </div>
-            <br />
+           
+            
 
-            <hr></hr>
+
           </div>
         </div>
 

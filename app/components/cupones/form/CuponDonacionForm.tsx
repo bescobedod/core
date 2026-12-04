@@ -5,7 +5,7 @@ export default function CuponDonacionForm() {
     <CuponBaseForm
       tipo="DONACION"
       serieDefault="DONACION"
-      campos={["motivo","monto","fechaInicio","fechaFin"]}
+      campos={["motivo","monto","fechaInicio","fechaFin","email_solicitante"]}
       nombreReadOnly
     />
   );

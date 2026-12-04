@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
-import { Cross, Loader2, Ticket, X } from "lucide-react";
-import { getCupones, Cupon, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
+import { Brush, Cross, Eraser, Loader2, Search, Ticket, X } from "lucide-react";
+import { getCupones, getCuponesPorSolicitante, Cupon, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
 import { Input } from "@/app/ui/input";
 import { Download, Check } from "lucide-react";
 import { Button } from "@/app/ui/button";
@@ -15,7 +15,7 @@ const formatoFecha = (fecha: string | Date) =>
   fecha ? new Date(fecha).toLocaleDateString("es-GT", { timeZone: "UTC" }) : "—";
 
 const formatoMonto = new Intl.NumberFormat("es-GT", { style: "currency", currency: "GTQ" });
-const FILTROS_VACIOS = { serie: "", numero: "", verificador: "", desde: "", hasta: "" };
+const FILTROS_VACIOS = { serie: "", numero: "", verificador: "", desde: "", hasta: "", status: "Todos" };
 
 const contiene = (valor: string | null, busqueda: string) =>
   String(valor ?? "").toLowerCase().includes(busqueda.trim().toLowerCase());
@@ -31,6 +31,10 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [total, setTotal] = useState(0);
   const [actualizando, setActualizando] = useState<string | null>(null);
   const [errorUpdate, setErrorUpdate] = useState<string | null>(null);
+
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  const [filtrosAplicados, setFiltrosAplicados] = useState(FILTROS_VACIOS);
+  const filtrados = cupones;
 
   const handleActualizar = async (id: string, status: string) => {
     setActualizando(id);
@@ -52,48 +56,52 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
 
   useEffect(() => {
     const controller = new AbortController();
+
     setLoading(true);
     setError(null);
 
-    const consultar = tipo == "aprobador" ? getCuponesPorAprobar : getCupones;
+    const consultar =
+      tipo === "aprobador" ? getCuponesPorAprobar(page, controller.signal, filtrosAplicados)
+        : tipo === "solicitante" ? getCuponesPorSolicitante(page, controller.signal, filtrosAplicados)
+          : getCupones(page, controller.signal, filtrosAplicados);
 
-    consultar(page, controller.signal)
+    consultar
       .then((r) => {
         if (controller.signal.aborted) return;
+
         setCupones(r.data);
         setTotalPages(r.totalPages);
         setTotal(r.total);
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setError(err.message);
+        if (!controller.signal.aborted) {
+          setError(err.message);
+        }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       });
 
     return () => controller.abort();
-  }, [page]);
 
-  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+  }, [page, tipo, filtrosAplicados]);
 
-  const filtrados = useMemo(
-    () =>
-      cupones.filter((c) => {
-        const fecha = `${new Date(c.fecha_inicio).toLocaleDateString('es-GT')}`
 
-        return (
-          contiene(c.serie, filtros.serie) &&
-          contiene(c.id, filtros.numero) &&
-          contiene(c.verificador, filtros.verificador) &&
-          (!filtros.desde || (fecha !== "" && fecha >= filtros.desde)) &&
-          (!filtros.hasta || (fecha !== "" && fecha <= filtros.hasta))
-        );
-      }),
-    [cupones, filtros]
-  );
 
-  const cambiarFiltro = (campo: keyof typeof FILTROS_VACIOS, valor: string) =>
-    setFiltros((prev) => ({ ...prev, [campo]: valor }));
+
+  const cambiarFiltro = (
+    campo: keyof typeof FILTROS_VACIOS,
+    valor: string
+  ) => {
+    setFiltros((prev) => ({
+      ...prev,
+      [campo]: valor
+    }));
+
+    setPage(1);
+  };
 
 
   if (loading) {
@@ -106,7 +114,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
 
   if (error) return <p className="text-sm text-red-600">{error}</p>;
 
-  if (cupones.length === 0) {
+  if (cupones.length === 0 && Object.values(filtrosAplicados).every(v => !v)) {
     return (
       <div className="text-center py-8 text-gray-500">
         <Ticket className="h-12 w-12 mx-auto mb-2 opacity-30" />
@@ -114,16 +122,34 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
       </div>
     );
   }
-
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {(["serie", "numero", "verificador"] as const).map((campo) => (
           <label key={campo} className="text-xs text-gray-600">
             {{ serie: "Serie", numero: "Número", verificador: "Verificador" }[campo]}
-            <Input value={filtros[campo]} onChange={(e) => cambiarFiltro(campo, e.target.value)} />
+
+            <Input
+              type={campo === "numero" ? "number" : "text"}
+              value={filtros[campo]}
+              onChange={(e) => cambiarFiltro(campo, e.target.value)}
+            />
           </label>
         ))}
+        <label className="text-xs text-gray-600">
+          Estatus
+          <select
+            value={filtros.status}
+            onChange={(e) => cambiarFiltro("status", e.target.value)}
+            className="w-full h-9 rounded-md border border-gray-300 px-3 text-sm"
+          >
+            <option value="">Todos</option>
+            <option value="PENDIENTE">PENDIENTE</option>
+            <option value="APROBADO">APROBADO</option>
+            <option value="DENEGADO">DENEGADO</option>
+          </select>
+
+        </label>
         <label className="text-xs text-gray-600">
           Desde
           <Input type="date" value={filtros.desde} onChange={(e) => cambiarFiltro("desde", e.target.value)} />
@@ -134,9 +160,25 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
         </label>
         <button
           type="button"
-          onClick={() => setFiltros(FILTROS_VACIOS)}
-          className="self-end h-9 text-sm text-[#2183AE] hover:underline"
+          onClick={() => {
+            setPage(1);
+            setFiltrosAplicados({ ...filtros });
+          }}
+          className="self-end h-9 px-3 flex items-center justify-center gap-2 rounded-md bg-[#2183AE] text-white text-sm hover:bg-[#176b91] transition-colors"
         >
+          <Search className="h-4 w-4" />
+          Buscar
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setFiltros(FILTROS_VACIOS);
+            setFiltrosAplicados(FILTROS_VACIOS);
+            setPage(1);
+          }}
+          className="self-end h-9 px-3 flex items-center justify-center gap-2 text-sm text-[#2183AE] hover:underline"
+        >
+          <Eraser className="h-4 w-4" />
           Limpiar filtros
         </button>
       </div>
@@ -155,18 +197,18 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
         {filtrados.map((cupon) => (
           <div key={cupon.id} className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg p-3">
             <div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-gray-500">Serie:</dt>
-                  <dd className="font-medium text-gray-900">{cupon.serie}</dd>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                <dt className="text-gray-500">Serie:</dt>
+                <dd className="font-medium text-gray-900">{cupon.serie}</dd>
 
-                  <dt className="text-gray-500">Número:</dt>
-                  <dd className="font-medium text-gray-900">{cupon.id}</dd>
+                <dt className="text-gray-500">Número:</dt>
+                <dd className="font-medium text-gray-900">{cupon.id}</dd>
 
-                  <dt className="text-gray-500">Verificador:</dt>
-                  <dd className="font-medium text-gray-900 font-mono break-all">
-                    {cupon.verificador}
-                  </dd>
-                </dl>
+                <dt className="text-gray-500">Verificador:</dt>
+                <dd className="font-medium text-gray-900 font-mono break-all">
+                  {cupon.verificador}
+                </dd>
+              </dl>
 
 
 
@@ -174,10 +216,27 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               <p className="text-xs text-gray-600">
                 Vigencia: {formatoFecha(cupon.fecha_inicio)} al {formatoFecha(cupon.fecha_vencimiento)}
               </p>
-              <p className="text-xs text-gray-600">Solicitante: {cupon.usuarioS?.first_name + " " + cupon.usuarioS?.second_last_name}</p>
+              {cupon.tipo === "INTERNO" && (
+                <>
+                  <p className="text-xs text-gray-600">
+                    Solicitante: {cupon.usuarioS?.first_name} {cupon.usuarioS?.second_last_name}
+                  </p>
 
-              <p className="text-xs text-gray-600">Aprobador: {cupon.usuarioA?.first_name + " " + cupon.usuarioA?.second_last_name}</p>
+                  <p className="text-xs text-gray-600">
+                    Aprobador: {cupon.usuarioA?.first_name} {cupon.usuarioA?.second_last_name}
+                  </p>
+                </>
+              )}
+
+              {cupon.tipo !== "INTERNO" && (
+                <p className="text-xs text-gray-600">
+                  Solicitante: {cupon.usuarioS?.first_name} {cupon.usuarioS?.second_last_name}
+                </p>
+              )}
+
+
               <p className="text-xs text-gray-600">Motivo: {cupon.motivo}</p>
+              <p className="text-xs text-gray-600">tipo: {cupon.tipo}</p>
             </div>
             <div className="text-right">
               <p className="text-sm font-semibold text-gray-900">
@@ -186,16 +245,16 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
               <br />
               {cupon.status == "APROBADO" &&
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => descargarCupon(cupon)}
-                aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
-                title="Descargar cupón"
-                className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
-              >
-                <Download className="h-4 w-4" />
-              </Button>}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => descargarCupon(cupon)}
+                  aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
+                  title="Descargar cupón"
+                  className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>}
               {tipo === "aprobador" && cupon.status === "PENDIENTE" && (
                 <div>
                   <Button

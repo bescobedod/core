@@ -1,4 +1,4 @@
-import { jsPDF,GState } from "jspdf";
+import { jsPDF, GState } from "jspdf";
 import { Cupon } from "@/app/api/CuponApi";
 import QRCode from "qrcode";
 
@@ -8,33 +8,33 @@ const formatoFecha = (fecha: string | null) =>
 
 
 function agregarMarcaDeAgua(doc: jsPDF, texto: string) {
-    const totalPaginas = doc.getNumberOfPages();
+  const totalPaginas = doc.getNumberOfPages();
 
-    for (let i = 1; i <= totalPaginas; i++) {
-        doc.setPage(i);
-        doc.saveGraphicsState();
-        doc.setGState(new GState({ opacity: 0.8 })); 
+  for (let i = 1; i <= totalPaginas; i++) {
+    doc.setPage(i);
+    doc.saveGraphicsState();
+    doc.setGState(new GState({ opacity: 0.8 }));
 
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(50);
-        doc.setTextColor(120, 120, 120);
-        doc.setTextColor(120, 120, 120);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(50);
+    doc.setTextColor(120, 120, 120);
+    doc.setTextColor(120, 120, 120);
 
-        const ancho = doc.internal.pageSize.getWidth();
-        const alto = doc.internal.pageSize.getHeight();
+    const ancho = doc.internal.pageSize.getWidth();
+    const alto = doc.internal.pageSize.getHeight();
 
-        // Calcula el punto inicial para que el texto girado quede centrado
-        const angulo = 30;
-        const radianes = (angulo * Math.PI) / 180;
-        const mitad = doc.getTextWidth(texto) / 2;
+    // Calcula el punto inicial para que el texto girado quede centrado
+    const angulo = 30;
+    const radianes = (angulo * Math.PI) / 180;
+    const mitad = doc.getTextWidth(texto) / 2;
 
-        const x = ancho / 2 - mitad * Math.cos(radianes);
-        const y = alto / 2 + mitad * Math.sin(radianes);
+    const x = ancho / 2 - mitad * Math.cos(radianes);
+    const y = alto / 2 + mitad * Math.sin(radianes);
 
-        doc.text(texto, x, y, { angle: angulo });
+    doc.text(texto, x, y, { angle: angulo });
 
-        doc.restoreGraphicsState();
-    }
+    doc.restoreGraphicsState();
+  }
 }
 
 export async function descargarCupon(cupon: Cupon) {
@@ -80,9 +80,8 @@ export async function descargarCupon(cupon: Cupon) {
   doc.text("CORPORACION R.M. S.A.", 96, 10, {
     align: "right"
   });
-
   doc.text(`Serie: ${cupon.serie}`, 50, 17);
-  doc.text(`Numero: ${cupon.id}`, 50, 21);
+  doc.text(`Numero: ${cupon.id}`, 50, 22);
   doc.text(`Verificador: ${cupon.verificador}`, 50, 27);
 
   // --------------------------------
@@ -138,17 +137,35 @@ export async function descargarCupon(cupon: Cupon) {
 
   doc.text("VALE A:", 4, 65);
 
-  doc.text(
-   `${cupon.usuarioS?.codigo_user}: ${[
-      cupon.usuarioS?.first_name,
-      cupon.usuarioS?.second_name,
-      cupon.usuarioS?.first_last_name,
-      cupon.usuarioS?.second_last_name
-    ].filter(Boolean).join(" ")
-    }`,
-    30,
-    65
-  );
+  if (cupon.tipo == "EXTERNO" || cupon.tipo == "DONACION") {
+
+    doc.text(
+      `${cupon.documento} - ${cupon.portador}`,
+      30,
+      65
+    );
+
+
+  }
+
+  if (cupon.tipo == "INTERNO") {
+    doc.text(
+      `${cupon.usuarioS?.codigo_user}: ${[
+        cupon.usuarioS?.first_name,
+        cupon.usuarioS?.second_name,
+        cupon.usuarioS?.first_last_name,
+        cupon.usuarioS?.second_last_name
+      ].filter(Boolean).join(" ")
+      }`,
+      30,
+      65
+    );
+
+  }
+
+
+
+
 
   doc.setDrawColor(150, 150, 150);
   doc.line(30, 66, 97, 66);

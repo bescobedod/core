@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { getAprobador } from "@/app/api/CuponApi";
+import { Cupon, getAprobador } from "@/app/api/CuponApi";
 
 interface Props {
     tipo: string;
     onConfirmar: () => Promise<void>;
     onCerrar: () => void;
+    monto: string;
 }
 
-export default function ModalAprobador({ tipo, onConfirmar, onCerrar }: Props) {
+export default function ModalAprobador({ tipo, onConfirmar, onCerrar,monto }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [aprobador, setAprobador] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [enviando, setEnviando] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [cuponMonto, setCupon] = useState(monto);
+
 
     // Abre el modal al montarse
     useEffect(() => {
@@ -79,7 +82,8 @@ export default function ModalAprobador({ tipo, onConfirmar, onCerrar }: Props) {
 
                     {!loading && aprobador && (
                         <p className="text-sm text-gray-700">
-                            Se enviará una solicitud a su jefe inmediato: <strong>{aprobador}</strong>
+                            Se enviará una solicitud a su jefe inmediato: <strong>{aprobador}</strong> <br/>
+                            Monto: Q. {Number(cuponMonto).toFixed(2)}
                         </p>
                     )}
 
@@ -92,12 +96,19 @@ export default function ModalAprobador({ tipo, onConfirmar, onCerrar }: Props) {
             )}
 
             {tipo === "DONACION" && (
-                <p className="text-sm text-gray-700">Proceder con la creación de la donacion</p>
+                <p className="text-sm text-gray-700">
+                    Proceder con la creación de la donacion<br/>
+                    Monto: Q. {Number(cuponMonto).toFixed(2)}
+                    
+                </p>
 
             )}
 
             {tipo === "EXTERNO" && (
-                <p className="text-sm text-gray-700">Proceder con la creación del vale externo</p>
+                <p className="text-sm text-gray-700">
+                    Proceder con la creación del vale externo <br/>
+                    Monto: Q. {Number(cuponMonto).toFixed(2)}
+                </p>
             )}
 
 

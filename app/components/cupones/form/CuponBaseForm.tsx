@@ -37,15 +37,15 @@ const emailValido = (v: string) => EMAIL_REGEX.test(v.trim());
 
 const today = new Date();
 const numberOfDaysToAdd = 3;
-const date = today.setDate(today.getDate() + numberOfDaysToAdd); 
-const defaultValue = new Date(date).toISOString().split('T')[0] 
+const date = today.setDate(today.getDate() + numberOfDaysToAdd);
+const defaultValue = new Date(date).toISOString().split('T')[0]
 
 
 export default function CuponBaseForm({
   tipo,
   serieDefault = "",
   campos,
-  montoMax = 2000,
+  montoMax = 20000,
   nombreReadOnly = false,
 }: CuponBaseFormProps) {
   const [empresas, setEmpresas] = useState<EmpresaModel[]>([]);
@@ -138,12 +138,12 @@ export default function CuponBaseForm({
     if (ver("fechaInicio") && ver("fechaFin") && fechaFin < fechaInicio)
       return setError("La fecha final no puede ser anterior a la inicial");
     if (ver("email_solicitante")) {
-      if (!emailSolicitante.trim()) return setError("Ingresa el correo de notificación de la solicitud");
-      if (!emailValido(emailSolicitante)) return setError("El correo de notificación de la solicitud no es válido");
+      //if (!emailSolicitante.trim()) return setError("Ingresa el correo de notificación de la solicitud");
+      if (!emailValido(emailSolicitante) && emailAprobador.trim()) return setError("El correo de notificación de la solicitud no es válido");
     }
     if (ver("email_aprobador")) {
-      if (!emailAprobador.trim()) return setError("Ingresa el correo del jefe inmediato");
-      if (!emailValido(emailAprobador)) return setError("El correo del jefe inmediato no es válido");
+      //if (!emailAprobador.trim()) return setError("Ingresa el correo del jefe inmediato");
+      if (!emailValido(emailAprobador) && emailAprobador.trim()) return setError("El correo del jefe inmediato no es válido");
     }
 
     const cant = ver("cantidad") ? Number(cantidad) : 1;
@@ -151,7 +151,7 @@ export default function CuponBaseForm({
 
     setSolicitud({
       tipo: tipo.toUpperCase(),
-      serie: ver("serie") ? serie.trim() : serieDefault,
+      serie: ver("serie") ? serie.trim() : serieDefault + "V2",
       empresaId,
       nombreEmpleado: nombreEmpleado.trim(),
       motivo: motivo.trim(),
@@ -194,8 +194,15 @@ export default function CuponBaseForm({
           {ver("serie") && (
             <label className="min-w-0">
               <span className={labelClass}>Serie</span>
-              <Input type="text" value={serie} onChange={(e) => setSerie(e.target.value)}
-                maxLength={10} />
+              <Input
+                type="text"
+                value={serie}
+                onChange={(e) => setSerie(e.target.value.toUpperCase())}
+                onBlur={() => {
+                  setSerie(prev => prev.replace(/V2$/i, "") + "V2");
+                }}
+              />
+
             </label>
           )}
 
@@ -237,7 +244,7 @@ export default function CuponBaseForm({
 
 
               </span>
-              <Input type="text" value={motivo} maxLength={100}
+              <Input type="text" value={motivo} maxLength={100} id="motivo"
                 onChange={(e) => setMotivo(e.target.value)} />
             </label>
           )}
@@ -351,6 +358,7 @@ export default function CuponBaseForm({
 
       {solicitud && (
         <ModalAprobador
+          monto = {monto}
           tipo={tipo}
           onConfirmar={handleConfirmar}
           onCerrar={() => setSolicitud(null)}
