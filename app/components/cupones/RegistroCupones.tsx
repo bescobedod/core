@@ -12,6 +12,13 @@ type HistorialCuponesProps = {
   tipo: string;
 };
 
+const celdaCsv = (valor: unknown) => {
+  let texto = String(valor ?? "");
+  // evita que Excel ejecute texto como fórmula
+  if (/^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
+  return `"${texto.replace(/"/g, '""')}"`;
+};
+
 
 const formatoFecha = (fecha: string | Date) =>
   fecha ? new Date(fecha).toLocaleDateString("es-GT", { timeZone: "UTC" }) : "—";
@@ -34,7 +41,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [total, setTotal] = useState(0);
   const [actualizando, setActualizando] = useState<string | null>(null);
   const [errorUpdate, setErrorUpdate] = useState<string | null>(null);
-
+  const [descargando, setDescargando] = useState(false);
   const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [filtrosAplicados, setFiltrosAplicados] = useState(FILTROS_VACIOS);
   const filtrados = cupones;
@@ -56,6 +63,64 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
       setActualizando(null);
     }
   };
+
+  const consultarCupones = (pagina: number, signal: AbortSignal) =>
+    tipo === "aprobador" ? getCuponesPorAprobar(pagina, signal, filtrosAplicados)
+      : tipo === "solicitante" ? getCuponesPorSolicitante(pagina, signal, filtrosAplicados)
+        : getCupones(pagina, signal, filtrosAplicados);
+
+  const handleDescargar = async () => {
+    setDescargando(true);
+    setErrorUpdate(null);
+
+    try {
+      const { signal } = new AbortController();
+      const todos: Cupon[] = [];
+      let pagina = 1;
+      let paginas = 1;
+
+      do {
+        const r = await consultarCupones(pagina, signal);
+        todos.push(...r.data);
+        paginas = r.totalPages;
+        pagina++;
+      } while (pagina <= paginas);
+
+      const nombre = (u: Cupon["usuarioA"]) =>
+        [u?.first_name, u?.second_last_name].filter(Boolean).join(" ");
+
+      const encabezados = [
+        "Serie", "Número", "Verificador", "Monto", "Estatus", "Tipo",
+        "Fecha inicio", "Fecha vencimiento", "Solicitante", "Aprobador", "Motivo",
+      ];
+
+      const filas = todos.map((c) => [
+        c.serie, c.id, c.verificador, Number(c.monto), c.status, c.tipo,
+        formatoFecha(c.fecha_inicio), formatoFecha(c.fecha_vencimiento),
+        nombre(c.usuarioS),  nombre(c.usuarioA), c.motivo,
+      ]);
+
+      const csv = [encabezados, ...filas]
+        .map((fila) => fila.map(celdaCsv).join(","))
+        .join("\r\n");
+
+      // \uFEFF para que Excel muestre bien las tildes
+      const url = URL.createObjectURL(
+        new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" })
+      );
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `cupones-${new Date().toLocaleDateString("en-CA")}.csv`;
+      enlace.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorUpdate(err instanceof Error ? err.message : "No se pudo descargar el archivo");
+    } finally {
+      setDescargando(false);
+    }
+  };
+
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,6 +250,15 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           <Eraser className="h-4 w-4" />
           Limpiar filtros
         </button>
+        <button
+          type="button"
+          onClick={handleDescargar}
+          disabled={descargando || total === 0}
+          className="self-end h-9 px-3 flex items-center justify-center gap-2 rounded-md border border-[#2183AE] text-[#2183AE] text-sm hover:bg-[#2183AE] hover:text-white transition-colors disabled:opacity-50"
+        >
+          {descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          Descargar
+        </button>
       </div>
 
       <p className="text-xs text-gray-500">
@@ -248,7 +322,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               </p>
               <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
               <br />
-              {cupon.status == "APROBADO"  && cupon.propio &&
+              {cupon.status == "APROBADO" && cupon.propio &&
                 <>
                   <Button
                     type="button"
