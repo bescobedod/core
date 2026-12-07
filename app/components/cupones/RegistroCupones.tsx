@@ -1,10 +1,12 @@
 import { useEffect, useState, useMemo } from "react";
-import { Brush, Cross, Eraser, Loader2, Search, Ticket, X } from "lucide-react";
+import { Brush, Cross, Eraser, Loader2, QrCode, Search, Ticket, X } from "lucide-react";
 import { getCupones, getCuponesPorSolicitante, Cupon, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
 import { Input } from "@/app/ui/input";
 import { Download, Check } from "lucide-react";
 import { Button } from "@/app/ui/button";
 import { descargarCupon } from "./DescargarCupon";
+import { ModalQr } from "./CuponModal";
+import { authFetch } from "@/app/utils/auth-fetch";
 
 type HistorialCuponesProps = {
   tipo: string;
@@ -26,6 +28,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [cuponQr, setCuponQr] = useState<Cupon | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -147,6 +150,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
             <option value="PENDIENTE">PENDIENTE</option>
             <option value="APROBADO">APROBADO</option>
             <option value="DENEGADO">DENEGADO</option>
+            <option value="CANJEADO">CANJEADO</option>
           </select>
 
         </label>
@@ -245,16 +249,32 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
               <br />
               {cupon.status == "APROBADO" &&
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => descargarCupon(cupon)}
-                  aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
-                  title="Descargar cupón"
-                  className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
-                >
-                  <Download className="h-4 w-4" />
-                </Button>}
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => descargarCupon(cupon)}
+                    aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
+                    title="Descargar cupón"
+                    className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+                  >
+                    <Download className="h-4 w-4" />
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setCuponQr(cupon)}
+                    aria-label={`Ver QR del cupón ${cupon.serie}-${cupon.numero}`}
+                    title="Ver QR"
+                    className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+                  >
+                    <QrCode className="h-4 w-4" />
+                  </Button>
+
+
+
+                </>}
               {tipo === "aprobador" && cupon.status === "PENDIENTE" && (
                 <div>
                   <Button
@@ -287,6 +307,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
                   </Button>
                 </div>
               )}
+
             </div>
           </div>
         ))}
@@ -317,6 +338,19 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           Siguiente
         </Button>
       </div>
+
+      {cuponQr && (
+        <ModalQr
+          titulo={`QR cupón ${cuponQr.serie}-${cuponQr.id}`}
+          obtenerUrl={async (signal) => {
+            const res = await authFetch(`/cupones/wallet/${cuponQr.id}`, { signal });
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            return data.url;
+          }}
+          onCerrar={() => setCuponQr(null)}
+        />
+      )}
 
     </div>
   );

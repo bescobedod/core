@@ -4,9 +4,9 @@ import { SelectBuscable } from "@/app/ui/select-buscable";
 import { getEmpresasActivas } from "@/app/api/EmpresaApi";
 import { solicitarCupon, type CuponInternoPayload } from "@/app/api/CuponApi";
 import { EmpresaModel } from "@/app/types/EmpresaModel";
-import ModalAprobador from "../CuponModal";
 import AlertModal from "../../alerts/AlertModal";
 import { getAprobador } from "@/app/api/CuponApi";
+import { ModalAprobador } from "../CuponModal";
 
 export type CampoCupon =
   | "empresa"
@@ -359,6 +359,7 @@ export default function CuponBaseForm({
       {solicitud && (
         <ModalAprobador
           monto = {monto}
+          cantidad= {cantidad}
           tipo={tipo}
           onConfirmar={handleConfirmar}
           onCerrar={() => setSolicitud(null)}

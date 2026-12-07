@@ -1,7 +1,7 @@
 import { jsPDF, GState } from "jspdf";
 import { Cupon } from "@/app/api/CuponApi";
 import QRCode from "qrcode";
-
+import logo from "@/assets/img/logo-pinulito.png";
 
 const formatoFecha = (fecha: string | null) =>
   fecha ? new Date(fecha).toLocaleDateString("es-GT", { timeZone: "UTC" }) : "—";
@@ -37,6 +37,15 @@ function agregarMarcaDeAgua(doc: jsPDF, texto: string) {
   }
 }
 
+const loadImage = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+ 
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+
 export async function descargarCupon(cupon: Cupon) {
   const doc = new jsPDF({
     orientation: "portrait",
@@ -57,16 +66,8 @@ export async function descargarCupon(cupon: Cupon) {
   // LOGO PLACEHOLDER
   // --------------------------------
 
-  doc.setFillColor(255, 220, 0);
-  doc.circle(16, 21, 12, "F");
-
-  doc.setFillColor(255, 0, 0);
-  doc.circle(16, 21, 10, "F");
-
-  doc.setFont("times", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(255, 255, 255);
-  doc.text("POLLO", 16, 22, { align: "center" });
+  const img = await loadImage(logo.src);
+  doc.addImage(img, "PNG", 4, 9, 24, 24);
 
   // --------------------------------
   // COMPANY HEADER
@@ -91,7 +92,7 @@ export async function descargarCupon(cupon: Cupon) {
   doc.setFont("times", "bold");
   doc.setFontSize(12);
 
-  doc.text("POLLO PINULITO", 2, 39);
+  //doc.text("POLLO PINULITO", 2, 39);
 
   // --------------------------------
   // AMOUNT
@@ -112,7 +113,7 @@ export async function descargarCupon(cupon: Cupon) {
   // --------------------------------
 
   const qrData = await QRCode.toDataURL(
-    "VOUCHER-151927-A991A"
+     `{no:${cupon.id}, key:"${cupon.verificador}, tipo:${cupon.tipo}}`
   );
 
   doc.setFont("times", "normal");

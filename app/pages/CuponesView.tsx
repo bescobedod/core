@@ -68,23 +68,7 @@ export function CuponView({ onBack }: CuponProps) {
                 Presiona el botón + para solicitar un cupón
               </p>
             </div>
-          )}
-
-          {segment == "historial" && (
-            <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
-                <h3 className="font-semibold text-gray-900">
-                  Historial de cupones
-                   <br></br>
-                  <small>Sección para consultar todos los cupones solicitados</small>  
-                  
-                </h3>
-
-              </div>
-              <RegistroCupones tipo="solicitante" />
-
-            </div>
-          )}
+          )}        
 
           {segment == "aprobaciones" && (
             <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
