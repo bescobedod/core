@@ -71,7 +71,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
     consultar
       .then((r) => {
         if (controller.signal.aborted) return;
-
+        console.log(r.data)
         setCupones(r.data);
         setTotalPages(r.totalPages);
         setTotal(r.total);
@@ -248,7 +248,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               </p>
               <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
               <br />
-              {cupon.status == "APROBADO" &&
+              {cupon.status == "APROBADO"  && cupon.propio &&
                 <>
                   <Button
                     type="button"

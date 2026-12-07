@@ -99,6 +99,7 @@ export type Cupon = {
     usuarioA?: CuponUsuario | null;
     documento: string;
     portador: string;
+    propio: boolean;
 };
 
 
