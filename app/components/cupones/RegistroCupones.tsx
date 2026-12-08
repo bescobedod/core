@@ -46,6 +46,14 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [filtrosAplicados, setFiltrosAplicados] = useState(FILTROS_VACIOS);
   const filtrados = cupones;
   const [seleccionados, setSeleccionados] = useState<string[]>([]);
+  const sePuedeAnular = (c: Cupon) =>
+    (tipo === "consulta" || c.propio == true) &&
+    (c.status === "PENDIENTE" || c.status === "APROBADO");
+
+  const anulables = cupones.filter(sePuedeAnular).map((c) => String(c.id));
+
+  const todosMarcados =
+    anulables.length > 0 && anulables.every((id) => seleccionados.includes(id));
 
   const alternarSeleccion = (id: string) =>
     setSeleccionados((prev) =>
@@ -304,6 +312,18 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           {actualizando === "masivo" && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
           Anular seleccionados ({seleccionados.length})
         </Button>
+        {anulables.length > 0 && (
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <input
+              type="checkbox"
+              checked={todosMarcados}
+              disabled={actualizando !== null}
+              onChange={() => setSeleccionados(todosMarcados ? [] : anulables)}
+              className="h-4 w-4 accent-red-600"
+            />
+            Seleccionar todos ({anulables.length})
+          </label>
+        )}
 
       </div>
 
@@ -427,7 +447,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
                   </Button>
                 </div>
               )}
-              { (tipo === "consulta" || cupon.propio == true) && (cupon.status === "PENDIENTE" || cupon.status === "APROBADO") && (
+              {(tipo === "consulta" || cupon.propio == true) && (cupon.status === "PENDIENTE" || cupon.status === "APROBADO") && (
                 <input
                   type="checkbox"
                   checked={seleccionados.includes(String(cupon.id))}

@@ -45,7 +45,6 @@ export async function getAprobador(
     const res = await authFetch(`/cupones/aprobador`);
     if (!res.ok) throw new Error(`Error ${res.status} al consultar el aprobador`);
     const data = await res.json();
-    console.log(data)
     return data;
 }
 
@@ -54,7 +53,6 @@ export async function solicitarCupon(
     solicitud: CuponInternoPayload,
     signal?: AbortSignal
 ): Promise<SolicitudCuponResponse> {
-    console.log(solicitud)
     const res = await authFetch(`/cupones`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,7 +113,6 @@ export async function updateCupon(
     solicitud: CuponUpdatePayload,
     signal?: AbortSignal
 ): Promise<SolicitudCuponResponse> {
-    console.log(solicitud)
     const res = await authFetch(`/cupones/${solicitud.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

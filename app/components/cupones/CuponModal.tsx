@@ -109,12 +109,30 @@ function ModalAprobador({ tipo, onConfirmar, onCerrar, monto, cantidad }: Props)
             )}
 
             {tipo === "EXTERNO" && (
-                <p className="text-sm text-gray-700">
-                    Proceder con la creación del vale externo <br />
-                    Monto: Q. {Number(cuponMonto).toFixed(2)} <br />
-                    Cantidad de cupones. {Number(cantidadCupones).toFixed(2)} <br />
-                    Monto Total: Q. {(Number(cuponMonto) * Number(cantidadCupones)).toFixed(2)} <br />
-                </p>
+                <div className="text-sm text-gray-700">
+                    <p className="mb-2">Proceder con la creación del vale externo</p>
+
+                    <table className="w-full">
+                        <tbody>
+                            <tr>
+                                <td className="py-1">Monto</td>
+                                <td className="py-1 text-right">Q. {Number(cuponMonto).toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td className="py-1">Cantidad de cupones</td>
+                                <td className="py-1 text-right">{Number(cantidadCupones)}</td>
+                            </tr>
+                            <tr className="border-t border-gray-300 font-semibold">
+                                <td className="py-1">Monto Total</td>
+                                <td className="py-1 text-right">
+                                    <span className="underline">
+                                        Q. {(Number(cuponMonto) * Number(cantidadCupones)).toFixed(2)}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             )}
 
 
@@ -214,7 +232,7 @@ function ModalQr({ titulo = "QR", obtenerUrl, onCerrar }: ModalQrProps) {
                     {loading && <p className="text-sm text-gray-500">Generando QR…</p>}
 
                     {!loading && qrSrc && (
-                 
+
                         <img src={qrSrc} alt="Código QR" className="h-52 w-52" />
                     )}
 
