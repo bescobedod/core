@@ -45,6 +45,12 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [filtrosAplicados, setFiltrosAplicados] = useState(FILTROS_VACIOS);
   const filtrados = cupones;
+  const [seleccionados, setSeleccionados] = useState<string[]>([]);
+
+  const alternarSeleccion = (id: string) =>
+    setSeleccionados((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
 
   const handleActualizar = async (id: string, status: string) => {
     setActualizando(id);
@@ -97,7 +103,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
       const filas = todos.map((c) => [
         c.serie, c.id, c.verificador, Number(c.monto), c.status, c.tipo,
         formatoFecha(c.fecha_inicio), formatoFecha(c.fecha_vencimiento),
-        nombre(c.usuarioS),  nombre(c.usuarioA), c.motivo,
+        nombre(c.usuarioS), nombre(c.usuarioA), c.motivo,
       ]);
 
       const csv = [encabezados, ...filas]
@@ -118,6 +124,34 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
     } finally {
       setDescargando(false);
     }
+  };
+
+  const handleAnularSeleccionados = async () => {
+    if (!seleccionados.length) return;
+    if (!window.confirm(`¿Anular ${seleccionados.length} cupón(es)?`)) return;
+
+    setActualizando("masivo");
+    setErrorUpdate(null);
+
+    const ids = [...seleccionados];
+    const resultados = await Promise.allSettled(
+      ids.map((id) => updateCupon({ id, status: "DENEGADO" }))
+    );
+
+    const exitosos = ids.filter((_, i) => resultados[i].status === "fulfilled");
+    const fallidos = ids.filter((_, i) => resultados[i].status === "rejected");
+
+    setCupones((prev) =>
+      prev.map((c) =>
+        exitosos.includes(String(c.id)) ? { ...c, status: "DENEGADO" } : c
+      )
+    );
+    setSeleccionados(fallidos);
+
+    if (fallidos.length) {
+      setErrorUpdate(`No se pudieron anular ${fallidos.length} de ${ids.length} cupones`);
+    }
+    setActualizando(null);
   };
 
 
@@ -259,6 +293,18 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           {descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           Descargar
         </button>
+        {errorUpdate && <p className="text-sm text-red-600">{errorUpdate}</p>}
+        <Button
+          type="button"
+          size="sm"
+          disabled={!seleccionados.length || actualizando !== null}
+          onClick={handleAnularSeleccionados}
+          className="border border-red-600 bg-red-600 text-white hover:bg-white hover:text-red-600"
+        >
+          {actualizando === "masivo" && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+          Anular seleccionados ({seleccionados.length})
+        </Button>
+
       </div>
 
       <p className="text-xs text-gray-500">
@@ -380,6 +426,15 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
                     Denegar
                   </Button>
                 </div>
+              )}
+              { (tipo === "consulta" || cupon.propio == true) && (cupon.status === "PENDIENTE" || cupon.status === "APROBADO") && (
+                <input
+                  type="checkbox"
+                  checked={seleccionados.includes(String(cupon.id))}
+                  onChange={() => alternarSeleccion(String(cupon.id))}
+                  aria-label={`Seleccionar cupón ${cupon.serie}-${cupon.id}`}
+                  className="h-4 w-4 accent-red-600"
+                />
               )}
 
             </div>
