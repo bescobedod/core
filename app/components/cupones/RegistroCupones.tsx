@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo } from "react";
 import { Brush, Cross, Eraser, Loader2, QrCode, Search, Ticket, X } from "lucide-react";
-import { getCupones, getCuponesPorSolicitante, Cupon, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
+import { getCupones, getCuponesPorSolicitante, getCuponesPorAprobar, updateCupon } from "@/app/api/CuponApi";
 import { Input } from "@/app/ui/input";
+import {Cupon} from "@/app/types/CuponesModel"
 import { Download, Check } from "lucide-react";
 import { Button } from "@/app/ui/button";
 import { descargarCupon } from "./DescargarCupon";

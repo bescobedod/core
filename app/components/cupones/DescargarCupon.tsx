@@ -1,5 +1,5 @@
 import { jsPDF, GState } from "jspdf";
-import { Cupon } from "@/app/api/CuponApi";
+import { Cupon } from "@/app/types/CuponesModel";
 import QRCode from "qrcode";
 import logo from "@/assets/img/logo-pinulito.png";
 
