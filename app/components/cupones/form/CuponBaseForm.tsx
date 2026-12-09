@@ -156,7 +156,7 @@ export default function CuponBaseForm({
 
   setSolicitud({
     tipo: tipo.toUpperCase(),
-    serie: ver("serie") ? serie.trim() : serieDefault + "V2",
+    serie: ver("serie") ? serie.trim() : serieDefault,
     empresaId,
     nombreEmpleado: nombreEmpleado.trim(),
     motivo: motivo.trim(),
@@ -205,7 +205,7 @@ return (
               maxLength={10}
               onChange={(e) => setSerie(e.target.value.toUpperCase().trimEnd())}
               onBlur={() => {
-                setSerie(prev => prev.replace(/V2$/i, "") + "V2");
+                //setSerie(prev => prev.replace(/V2$/i, "") + "V2");
               }}
             />
 
@@ -339,7 +339,7 @@ return (
           <label className="min-w-0">
             <span className={labelClass}>Correo notificacion Jefe Inmediato</span>
             <Input type="email" value={emailAprobador} maxLength={60}
-              onChange={(e) => setEmailAprobador(e.target.value)} />
+              onChange={(e) => setEmailAprobador(e.target.value)}  readOnly={true}/>
           </label>
         )}
 

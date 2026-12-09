@@ -5,7 +5,7 @@ import { Input } from "@/app/ui/input";
 import { Download, Check } from "lucide-react";
 import { Button } from "@/app/ui/button";
 import { descargarCupon } from "./DescargarCupon";
-import { ModalQr } from "./CuponModal";
+import { ModalHistorialCupon, ModalQr } from "./CuponModal";
 import { authFetch } from "@/app/utils/auth-fetch";
 
 type HistorialCuponesProps = {
@@ -36,6 +36,8 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
   const [error, setError] = useState<string | null>(null);
 
   const [cuponQr, setCuponQr] = useState<Cupon | null>(null);
+  const [cuponHistorial, setCuponHistorial] = useState<Cupon | null>(null);
+
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -325,6 +327,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           </label>
         )}
 
+
       </div>
 
       <p className="text-xs text-gray-500">
@@ -346,7 +349,7 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
                 <dd className="font-medium text-gray-900">{cupon.serie}</dd>
 
                 <dt className="text-gray-500">Número:</dt>
-                <dd className="font-medium text-gray-900">{cupon.id}</dd>
+                <dd className="font-medium text-gray-900">{cupon.numero}</dd>
 
                 <dt className="text-gray-500">Verificador:</dt>
                 <dd className="font-medium text-gray-900 font-mono break-all">
@@ -363,18 +366,18 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               {cupon.tipo === "INTERNO" && (
                 <>
                   <p className="text-xs text-gray-600">
-                    Solicitante: {cupon.usuarioS?.first_name} {cupon.usuarioS?.second_last_name}
+                    Solicitante: {`${cupon.usuarioS?.first_name || ''} ${cupon.usuarioS?.second_last_name || ''}`.trim() || cupon.solicitante}
                   </p>
 
                   <p className="text-xs text-gray-600">
-                    Aprobador: {cupon.usuarioA?.first_name} {cupon.usuarioA?.second_last_name}
+                    Aprobador: {`${cupon.usuarioA?.first_name || ''} ${cupon.usuarioA?.second_last_name || ''}`.trim() || cupon.aprobador}
                   </p>
                 </>
               )}
 
               {cupon.tipo !== "INTERNO" && (
                 <p className="text-xs text-gray-600">
-                  Solicitante: {cupon.usuarioS?.first_name} {cupon.usuarioS?.second_last_name}
+                  Solicitante: {`${cupon.usuarioS?.first_name || ''} ${cupon.usuarioS?.second_last_name || ''}`.trim() || 'N/A'}
                 </p>
               )}
 
@@ -383,81 +386,111 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
               <p className="text-xs text-gray-600">tipo: {cupon.tipo}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm font-semibold text-gray-900">
-                {formatoMonto.format(Number(cupon.monto))}
-              </p>
-              <span className="text-xs font-medium text-[#2183AE]">{cupon.status}</span>
-              <br />
-              {cupon.status == "APROBADO" && cupon.propio &&
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => descargarCupon(cupon)}
-                    aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
-                    title="Descargar cupón"
-                    className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
+              <div className="flex flex-col items-end gap-2">
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-gray-900">
+                    {formatoMonto.format(Number(cupon.monto))}
+                  </p>
+                  <span className="text-xs font-medium text-[#2183AE]">
+                    {cupon.status}
+                  </span>
+                </div>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setCuponQr(cupon)}
-                    aria-label={`Ver QR del cupón ${cupon.serie}-${cupon.numero}`}
-                    title="Ver QR"
-                    className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
-                  >
-                    <QrCode className="h-4 w-4" />
-                  </Button>
+                {cupon.status === "APROBADO" && cupon.propio && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => descargarCupon(cupon)}
+                      aria-label={`Descargar cupón ${cupon.serie}-${cupon.numero}`}
+                      title="Descargar cupón"
+                      className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
 
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setCuponQr(cupon)}
+                      aria-label={`Ver QR del cupón ${cupon.serie}-${cupon.numero}`}
+                      title="Ver QR"
+                      className="border border-[#2183AE] bg-[#2183AE] text-white hover:bg-white hover:text-[#2183AE]"
+                    >
+                      <QrCode className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
 
+                {tipo === "aprobador" && cupon.status === "PENDIENTE" && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={actualizando !== null}
+                      onClick={() => handleActualizar(String(cupon.id), "APROBADO")}
+                      className="border border-green-600 bg-green-600 text-white hover:bg-white hover:text-green-600"
+                    >
+                      {actualizando === String(cupon.id) ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Check className="mr-1 h-4 w-4" />
+                      )}
+                      Aprobar
+                    </Button>
 
-                </>}
-              {tipo === "aprobador" && cupon.status === "PENDIENTE" && (
-                <div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={actualizando !== null}
+                      onClick={() => handleActualizar(String(cupon.id), "DENEGADO")}
+                      className="border border-red-600 bg-red-600 text-white hover:bg-white hover:text-red-600"
+                    >
+                      {actualizando === String(cupon.id) ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <X className="mr-1 h-4 w-4" />
+                      )}
+                      Denegar
+                    </Button>
+                  </div>
+                )}
+
+                {(tipo === "consulta" || cupon.propio === true) &&
+                  (cupon.status === "PENDIENTE" || cupon.status === "APROBADO") && (
+                    <input
+                      type="checkbox"
+                      checked={seleccionados.includes(String(cupon.id))}
+                      onChange={() => alternarSeleccion(String(cupon.id))}
+                      aria-label={`Seleccionar cupón ${cupon.serie}-${cupon.id}`}
+                      className="h-4 w-4 accent-red-600"
+                    />
+                  )}
+
+                {(cupon.status === "CANJEADO" || cupon.status === "DENEGADO") && (
                   <Button
                     type="button"
                     size="sm"
                     disabled={actualizando !== null}
-                    onClick={() => handleActualizar(String(cupon.id), "APROBADO")}
+                    onClick={() => handleActualizar(String(cupon.id), "PENDIENTE")}
                     className="border border-green-600 bg-green-600 text-white hover:bg-white hover:text-green-600"
                   >
                     {actualizando === String(cupon.id) ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Check className="h-4 w-4 mr-1" />
+                      <Check className="mr-1 h-4 w-4" />
                     )}
-                    Aprobar
+                    Restaurar
                   </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={actualizando !== null}
-                    onClick={() => handleActualizar(String(cupon.id), "DENEGADO")}
-                    className="border border-red-600 bg-red-600 text-white hover:bg-white hover:text-red-600"
-                  >
-                    {actualizando === String(cupon.id) ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <X className="h-4 w-4 mr-1" />
-                    )}
-                    Denegar
-                  </Button>
+                )}
+
+                <div>
+                  <ModalHistorialCupon cuponId={cupon.id} />
                 </div>
-              )}
-              {(tipo === "consulta" || cupon.propio == true) && (cupon.status === "PENDIENTE" || cupon.status === "APROBADO") && (
-                <input
-                  type="checkbox"
-                  checked={seleccionados.includes(String(cupon.id))}
-                  onChange={() => alternarSeleccion(String(cupon.id))}
-                  aria-label={`Seleccionar cupón ${cupon.serie}-${cupon.id}`}
-                  className="h-4 w-4 accent-red-600"
-                />
-              )}
+              </div>
 
             </div>
+
           </div>
         ))}
       </div>

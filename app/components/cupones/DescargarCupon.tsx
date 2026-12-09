@@ -82,7 +82,7 @@ export async function descargarCupon(cupon: Cupon) {
     align: "right"
   });
   doc.text(`Serie: ${cupon.serie}`, 50, 17);
-  doc.text(`Numero: ${cupon.id}`, 50, 22);
+  doc.text(`Numero: ${cupon.numero}`, 50, 22);
   doc.text(`Verificador: ${cupon.verificador}`, 50, 27);
 
   // --------------------------------

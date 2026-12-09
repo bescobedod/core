@@ -11,7 +11,7 @@ interface CuponProps {
 
 
 
-const AREAS_CONSULTAS = ["Desarrollo e Innovación","Mercadeo"];
+const AREAS_CONSULTAS = ["Administracion de Cupones"];
 
 export function CuponView({ onBack }: CuponProps) {
   const [segment, setSegment] = useState<"inicio" | "crear" | "historial" | "aprobaciones" | "consultas">("inicio");

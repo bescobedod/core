@@ -12,8 +12,8 @@ const GRUPOS_TIPOS = [
   {
     opciones: [
       { value: "Interno", label: "Interno", areas: ["*"] },
-      { value: "Externo", label: "Externo", areas: ["Mercadeo"] },
-      { value: "Donacion", label: "Donacion", areas: ["Mercadeo"] },
+      { value: "Externo", label: "Externo", areas: ["Administracion de Cupones"] },
+      { value: "Donacion", label: "Donacion", areas: ["Administracion de Cupones"] },
     ],
   },
 ];
