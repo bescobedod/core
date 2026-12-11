@@ -2,11 +2,12 @@ import { useState, useEffect, useMemo } from "react";
 import { Input } from "@/app/ui/input";
 import { SelectBuscable } from "@/app/ui/select-buscable";
 import { getEmpresasActivas } from "@/app/api/EmpresaApi";
-import { solicitarCupon, type CuponInternoPayload } from "@/app/api/CuponApi";
+import { solicitarCupon } from "@/app/api/CuponApi";
 import { EmpresaModel } from "@/app/types/EmpresaModel";
 import AlertModal from "../../alerts/AlertModal";
 import { getAprobador } from "@/app/api/CuponApi";
 import { ModalAprobador } from "../CuponModal";
+import { CuponInternoPayload } from "@/app/types/CuponesModel";
 
 export type CampoCupon =
   | "empresa"

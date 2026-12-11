@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Cupon, getAprobador, getHistorialCupon, HistorialCupon } from "@/app/api/CuponApi";
+import { getAprobador, getHistorialCupon } from "@/app/api/CuponApi";
+import { Cupon, HistorialCupon } from "@/app/types/CuponesModel";
 import QRCode from "qrcode";
+import { formatearFecha } from "@/app/utils/formatters";
 
 interface Props {
     tipo: string;
@@ -101,7 +103,7 @@ function ModalAprobador({ tipo, onConfirmar, onCerrar, monto, cantidad }: Props)
                                     No se le avisará por correo porque no tiene un correo registrado.
                                 </span>
                             )}
-                            <br/>
+                            <br />
                             Monto: Q. {Number(cuponMonto).toFixed(2)}
                         </p>
                     )}
@@ -293,7 +295,7 @@ type ModalHistorialCuponProps = {
 };
 
 
-function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
+function ModalHistorialCupon({ cuponId }: ModalHistorialCuponProps) {
     const [abierto, setAbierto] = useState(false);
     const [historial, setHistorial] = useState([]);
     const [cargando, setCargando] = useState(false);
@@ -308,7 +310,7 @@ function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
         try {
             const data = await getHistorialCupon(cuponId);
             setHistorial(data);
-        } catch (err : any) {
+        } catch (err: any) {
             setError(err.message || 'No se pudo cargar el historial');
         } finally {
             setCargando(false);
@@ -343,8 +345,8 @@ function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
                         aria-labelledby="historial-title"
                         className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
                     >
-                    
-                        <div className="flex items-center justify-between border-b px-6 py-4">
+
+                        <div className="flex  justify-between border-b px-6 py-4">
                             <div>
                                 <h2
                                     id="historial-title"
@@ -367,7 +369,7 @@ function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
                             </button>
                         </div>
 
-                       
+
                         <div className="overflow-y-auto p-6">
 
                             {cargando && (
@@ -396,7 +398,7 @@ function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
 
                             {!cargando && !error && historial.length > 0 && (
                                 <div className="relative space-y-6">
-                                    {historial.map((item : HistorialCupon, index) => {
+                                    {historial.map((item: HistorialCupon, index) => {
                                         const accion = ACCIONES[item.accion] || {
                                             label: item.accion,
                                             color: 'bg-gray-100 text-gray-700'
@@ -420,30 +422,36 @@ function ModalHistorialCupon({ cuponId  }:ModalHistorialCuponProps) {
 
                                                 {/* Información */}
                                                 <div className="min-w-0 flex-1 pb-2">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${accion.color}`}>
-                                                            {accion.label}
-                                                        </span>
+                                                    <div className="flex items-start justify-between gap-4">
+                                                        <div className="flex min-w-0 flex-1 flex-col items-start gap-2 text-left">
+                                                            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${accion.color}`}>
+                                                                {accion.label}
+                                                            </span>
 
-                                                        <span className="text-xs text-gray-500">
-                                                            {(item.fecha_accion)}
-                                                        </span>
+                                                            <div className="w-full">
+                                                                <ComparacionDatos
+                                                                    anteriores={item.datos_anteriores}
+                                                                    nuevos={item.datos_nuevos}
+                                                                />
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="max-w-xs shrink-0 space-y-1 text-right">
+                                                            <p className="text-xs text-gray-500">{formatearFecha(item.fecha_accion)}</p>
+                                                            <br></br>
+                                                            <p className="text-sm font-semibold text-gray-800">
+                                                                {item.usuario?.codigo_user || item.usuario_id || "Usuario desconocido"}
+                                                            </p>
+
+                                                            <p className="text-sm text-gray-700">
+                                                                Realizado desde: {item.origen_accion || "Origen desconocido"}
+                                                            </p>
+
+                                                            <p className="text-sm text-gray-600">
+                                                                {item.observacion || "Sin observaciones"}
+                                                            </p>
+                                                        </div>
                                                     </div>
-
-                                                    <p className="mt-2 text-sm font-semibold text-gray-800">
-                                                        {item.usuario?.codigo_user || item.usuario_id || 'Usuario desconocido'}
-                                                    </p>
-
-                                                    <p className="mt-1 text-sm text-gray-600">
-                                                        {item.observacion || 'Sin observaciones'}
-                                                    </p>
-
-                                                    <ComparacionDatos
-                                                        anteriores={item.datos_anteriores}
-                                                        nuevos={item.datos_nuevos}
-                                                    />
-
-                                                   
                                                 </div>
                                             </div>
                                         );
@@ -510,15 +518,22 @@ function ComparacionDatos({
                         </p>
 
                         <div className="flex flex-wrap items-center gap-2 text-sm">
-                            <span className="break-all rounded bg-red-50 px-2 py-1 text-red-700">
-                                {mostrarValor(anteriores?.[campo])}
-                            </span>
+                            {(() => {
+                                const anterior = mostrarValor(anteriores?.[campo]);
+                                const nuevo = mostrarValor(nuevos?.[campo]);
 
-                            <span className="text-gray-400">→</span>
-
-                            <span className="break-all rounded bg-green-50 px-2 py-1 text-green-700">
-                                {mostrarValor(nuevos?.[campo])}
-                            </span>
+                                return anterior === nuevo ? (
+                                    <span className="break-all rounded bg-gray-100 px-2 py-1 text-green-700">
+                                        {nuevo}
+                                    </span>
+                                ) : (
+                                    <>
+                                        <span className="break-all rounded bg-red-50 px-2 py-1 text-red-700">{anterior}</span>
+                                        <span className="text-gray-400">→</span>
+                                        <span className="break-all rounded bg-green-50 px-2 py-1 text-green-700">{nuevo}</span>
+                                    </>
+                                );
+                            })()}
                         </div>
                     </div>
                 ))}
@@ -529,5 +544,5 @@ function ComparacionDatos({
 
 
 export {
-    ModalAprobador, ModalQr,ModalHistorialCupon
+    ModalAprobador, ModalQr, ModalHistorialCupon
 }
