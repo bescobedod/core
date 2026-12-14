@@ -28,6 +28,23 @@ export async function validateLogin(email: string) {
   return data;
 }
 
+// "¿Olvidaste tu contraseña?": código y DPI deben ir ya limpios; fecha en yyyy-mm-dd.
+export async function olvidePassword(cod_empleado: string, dpi: string, fecha_nacimiento: string, newPassword: string) {
+  const response = await fetch(`${BASIC_URL}/olvidePassword`, {
+    method: 'POST',
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ cod_empleado, dpi, fecha_nacimiento, newPassword })
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || data.details || "Error al restablecer la contraseña");
+  }
+
+  return data;
+}
+
 export async function login(identifier: string, password: string) {
   const response = await fetch(`${BASIC_URL}/login`, {
     method: 'POST',
