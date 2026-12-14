@@ -9,10 +9,19 @@ export default function MsalProviderWrapper({
 }: {
     children: React.ReactNode;
 }) {
+    if (!msalInstance) {
+        return (
+            <>
+                {children}
+                <GlobalBackendErrorModal />
+            </>
+        );
+    }
+
     return (
         <MsalProvider instance={msalInstance}>
             {children}
             <GlobalBackendErrorModal />
         </MsalProvider>
-    )
+    );
 }
