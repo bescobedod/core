@@ -4,6 +4,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_REDIRECT_URI: ${NEXT_PUBLIC_REDIRECT_URI}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     restart: unless-stopped
     ports:
       - "3003:3003"
@@ -11,6 +14,5 @@ services:
       NODE_ENV: production
       PORT: 3003
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_REDIRECT_URI: ${NEXT_PUBLIC_REDIRECT_URI}
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+
   
