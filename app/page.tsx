@@ -37,6 +37,7 @@ import { PedidosPolloLecturaView } from "./pages/PedidosPolloLecturaView";
 import { PedidosInsumoLecturaView } from "./pages/PedidosInsumoLecturaView";
 import { VisitasView } from "./pages/VisitasView";
 import { MarcajeView } from "./pages/MarcajeView";
+import {CuponView} from "./pages/CuponesView";
 import { AutorizarPedidosEspecialesView } from "./pages/AutorizarPedidosEspecialesView";
 import { PedidosEspecialesView } from "./pages/PedidosEspecialesView";
 import { PedidosArtesanoView } from "./pages/PedidosArtesanoView";
@@ -72,6 +73,7 @@ type View =
   | "reporte-pedidos-insumo"
   | "visitas"
   | "marcaje"
+  | "cupon"
   | "autorizar-pedidos-especiales"
   | "pedidos-especiales"
   | "pedidos-artesano"
@@ -327,6 +329,8 @@ export default function App() {
             {currentView === "sede-transporte" && <SedeTransporteView />}
             {currentView === "visitas" && <VisitasView />}
             {currentView === "marcaje" && <MarcajeView />}
+            {currentView === "cupon" && <CuponView onBack={goBack} />}
+
             {currentView === "autorizar-pedidos-especiales" && <AutorizarPedidosEspecialesView />}
             {currentView === "pedidos-especiales" && <PedidosEspecialesView />}
             {currentView === "pedidos-artesano" && <PedidosArtesanoView />}
