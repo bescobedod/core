@@ -4,6 +4,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ParticleBackground } from "./ParticleBackground";
 import { login } from "../api/LoginApi";
+import { OlvidePasswordModal } from "./OlvidePasswordModal";
 import Image from "next/image";
 import logo from "@/assets/img/Alisa-Sin-Fondo.png";
 import "./LoginView.css";
@@ -29,6 +30,16 @@ export function LoginView({ onMicrosoftLogin, onRegister, onAuthenticated, error
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mostrarOlvide, setMostrarOlvide] = useState(false);
+  const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+
+  function handlePasswordActualizada(codigo: string) {
+    setMostrarOlvide(false);
+    setIdentifier(codigo);
+    setPassword("");
+    setError(null);
+    setMensajeExito("Contraseña actualizada, inicia sesión");
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +55,7 @@ export function LoginView({ onMicrosoftLogin, onRegister, onAuthenticated, error
     try {
       setIsLoading(true);
       setError(null);
+      setMensajeExito(null);
 
       await login(identifier, password);
       onAuthenticated();
@@ -119,6 +131,13 @@ export function LoginView({ onMicrosoftLogin, onRegister, onAuthenticated, error
           >
             {isLoading ? "Ingresando..." : "Iniciar Sesión"}
           </Button>
+          {mensajeExito && !(error || errorMessage) && (
+            <div className="mt-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center text-sm text-green-700">
+                {mensajeExito}
+              </div>
+            </div>
+          )}
           {(error || errorMessage) && (
             <div className="error-container mt-4">
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center text-sm text-red-600">
@@ -126,18 +145,22 @@ export function LoginView({ onMicrosoftLogin, onRegister, onAuthenticated, error
               </div>
             </div>
           )}
-          {/* <div className="pt-4 mt-4 border-t border-gray-200">
-            <Button
-            type="button"
-            onClick={onRegister}
-            variant="ghost"
-            disabled={isLoading}
-            className="w-full h-10 sm:h-12 sm:mt-2 border border-[#2183AE] bg-[#2183AE] text-white hover:bg-[#2183AE]/10 hover:text-[#2183AE]"
-            >
-              Registrarse como Invitado
-            </Button>
-          </div> */}
         </form>
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={() => setMostrarOlvide(true)}
+            disabled={isLoading}
+            className="text-sm text-[#2183AE] hover:underline disabled:opacity-50"
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+        </div>
+        <OlvidePasswordModal
+          open={mostrarOlvide}
+          onClose={() => setMostrarOlvide(false)}
+          onActualizado={handlePasswordActualizada}
+        />
       </div>
     </div>
   );

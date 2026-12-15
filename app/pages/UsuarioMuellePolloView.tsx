@@ -134,7 +134,7 @@ export function UsuarioMuellePolloView() {
 
           <div className="flex gap-2">
             <Input
-              placeholder="Buscar usuario (rol 5) por nombre o código de empleado…"
+              placeholder="Buscar usuario por nombre o código de empleado…"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleBuscar()}
