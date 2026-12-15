@@ -183,6 +183,11 @@ const handleConfirmar = async () => {
 };
 
 const labelClass = "block mb-1 text-sm font-medium text-gray-700";
+const editableInputClass =
+  "bg-white border border-gray-300 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20 transition";
+
+const readOnlyInputClass =
+  "bg-gray-100 border border-gray-200 text-gray-500 cursor-not-allowed";
 
 return (
   <>
@@ -197,6 +202,8 @@ return (
     <form onSubmit={handleSubmit} noValidate>
       <div className="flex flex-col gap-4 pb-4">
 
+      
+
         {ver("serie") && (
           <label className="min-w-0">
             <span className={labelClass}>Serie</span>
@@ -205,11 +212,8 @@ return (
               value={serie}
               maxLength={10}
               onChange={(e) => setSerie(e.target.value.toUpperCase().trimEnd())}
-              onBlur={() => {
-                //setSerie(prev => prev.replace(/V2$/i, "") + "V2");
-              }}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
             />
-
           </label>
         )}
 
@@ -230,12 +234,22 @@ return (
 
         {ver("nombreEmpleado") && (
           <label className="min-w-0">
-            <span className={labelClass}>Nombre del empleado</span>
+            <div className="flex justify-between items-center">
+              <span className={labelClass}>Nombre del empleado</span>
+              {nombreReadOnly && (
+                <span className="text-xs text-gray-400">🔒 Solo lectura</span>
+              )}
+            </div>
             <Input
               type="text"
               value={nombreEmpleado}
               onChange={(e) => setNombreEmpleado(e.target.value)}
               readOnly={nombreReadOnly}
+              className={
+                nombreReadOnly
+                  ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed"
+                  : "bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+              }
             />
           </label>
         )}
@@ -243,16 +257,16 @@ return (
         {ver("motivo") && (
           <label className="min-w-0">
             <span className={labelClass}>
-              {tipo === "DONACION" ? (
-                <span>Concepto de la donación</span>
-              ) : (
-                <span>Motivo del vale</span>
-              )}
-
-
+              {tipo === "DONACION" ? "Concepto de la donación" : "Motivo del vale"}
             </span>
-            <Input type="text" value={motivo} maxLength={100} id="motivo"
-              onChange={(e) => setMotivo(e.target.value)} />
+            <Input
+              type="text"
+              value={motivo}
+              maxLength={100}
+              id="motivo"
+              onChange={(e) => setMotivo(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
@@ -260,105 +274,146 @@ return (
           <label className="min-w-0">
             <span className={labelClass}>Monto del vale</span>
             <Input
-              type="number" min="1.00" step="0.5" value={monto}
+              type="number"
+              min="1.00"
+              step="0.5"
+              value={monto}
               onChange={(e) => {
                 const v = e.target.value;
                 if (v === "" || Number(v) <= montoMax) setMonto(v);
               }}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
             />
           </label>
         )}
 
-
-
         {ver("cantidad") && (
           <label className="min-w-0">
             <span className={labelClass}>Cantidad de vales</span>
-            <Input type="number" min="1" step="1" value={cantidad}
-              onChange={(e) => setCantidad(e.target.value)} />
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={cantidad}
+              onChange={(e) => setCantidad(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
         {ver("montoTotal") && (
           <label className="min-w-0">
-            <span className={labelClass}>Monto total</span>
-            <Input type="text" value={montoTotal.toFixed(2)} readOnly />
+            <div className="flex justify-between items-center">
+              <span className={labelClass}>Monto total</span>
+              <span className="text-xs text-gray-400">🔒 Calculado automáticamente</span>
+            </div>
+            <Input
+              type="text"
+              value={montoTotal.toFixed(2)}
+              readOnly
+              className="bg-gray-100 border-gray-200 text-gray-600 cursor-not-allowed font-medium"
+            />
           </label>
         )}
-
-
-
 
         {ver("fechaInicio") && (
           <label className="min-w-0">
             <span className={labelClass}>Fecha inicial</span>
-            <Input type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+            <Input
+              type="date"
+              value={fechaInicio}
+              onChange={(e) => setFechaInicio(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
         {ver("fechaFin") && (
           <label className="min-w-0">
             <span className={labelClass}>Fecha final</span>
-            <Input type="date" min={fechaInicio} value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
+            <Input
+              type="date"
+              min={fechaInicio}
+              value={fechaFin}
+              onChange={(e) => setFechaFin(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
         {ver("documento") && (
           <label className="min-w-0">
             <span className={labelClass}>Documento</span>
-            <Input type="text" value={documento} onChange={(e) => setDocumento(e.target.value)} />
+            <Input
+              type="text"
+              value={documento}
+              onChange={(e) => setDocumento(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
         {ver("portador") && (
           <label className="min-w-0">
             <span className={labelClass}>Portador</span>
-            <Input type="text" value={portador} onChange={(e) => setPortador(e.target.value)} />
+            <Input
+              type="text"
+              value={portador}
+              onChange={(e) => setPortador(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
-
 
         {ver("email_solicitante") && (
           <label className="min-w-0">
             <span className={labelClass}>
-              {(tipoc === "EXTERNO" || tipoc === "DONACION") && (
-                <span>Correo llegada cupón</span>
-              )}
-              {tipoc === "INTERNO" && (
-                <span>Correo notificacion status cupon</span>
-              )}
-
-
-
+              {(tipoc === "EXTERNO" || tipoc === "DONACION")
+                ? "Correo llegada cupón"
+                : "Correo notificación status cupón"}
             </span>
-            <Input type="email" value={emailSolicitante} maxLength={60}
-              onChange={(e) => setEmailSolicitante(e.target.value)} />
+            <Input
+              type="email"
+              value={emailSolicitante}
+              maxLength={60}
+              onChange={(e) => setEmailSolicitante(e.target.value)}
+              className="bg-white border-[#2183AE]/50 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20"
+            />
           </label>
         )}
 
         {ver("email_aprobador") && (
           <label className="min-w-0">
-            <span className={labelClass}>Correo notificacion Jefe Inmediato</span>
-            <Input type="email" value={emailAprobador} maxLength={60}
-              onChange={(e) => setEmailAprobador(e.target.value)}  readOnly={true}/>
+            <div className="flex justify-between items-center">
+              <span className={labelClass}>Correo notificación Jefe Inmediato</span>
+              <span className="text-xs text-gray-400">🔒 Solo lectura</span>
+            </div>
+            <Input
+              type="email"
+              value={emailAprobador}
+              maxLength={60}
+              readOnly
+              className="bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed"
+            />
           </label>
         )}
 
-
-
       </div>
 
-      {error && <p role="alert" className="pb-3 text-sm text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="pb-3 text-sm text-red-600">
+          {error}
+        </p>
+      )}
 
       <div className="flex gap-2 pt-4 border-t border-gray-200">
-        <button type="submit"
-          className="px-4 py-2 rounded-lg bg-[#2183AE] text-white hover:bg-[#1a6a8f] disabled:opacity-50">
-          {(tipoc === "EXTERNO" || tipoc === "DONACION") && (
-            <span>Creación de cupon</span>
-          )}
-          {tipoc === "INTERNO" && (
-            <span>Solicitud de cupon</span>
-          )}
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-lg bg-[#2183AE] text-white hover:bg-[#1a6a8f] disabled:opacity-50"
+        >
+          {(tipoc === "EXTERNO" || tipoc === "DONACION")
+            ? "Creación de cupón"
+            : "Solicitud de cupón"}
         </button>
       </div>
     </form>
@@ -374,4 +429,5 @@ return (
     )}
   </>
 );
+
 }

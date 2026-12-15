@@ -179,7 +179,6 @@ export function HomeView({ onNavigate }: { onNavigate: (v: any) => void; }) {
           {filtrados.filter(m => m.visible).map(m => {
             const Icon = getIcon(m.icono);
             const view = viewMap[m.nombre_menu ?? ""] ?? "home";
-            console.log(view)
             return (
               <button
                 key={m.id_menu}
