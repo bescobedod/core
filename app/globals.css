@@ -193,6 +193,42 @@ html {
   font-size: var(--font-size);
 }
 
+/* Animaciones de Inicio (HomeView). */
+@keyframes home-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes home-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes home-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.home-fade-in {
+  animation: home-fade-in 0.35s ease-out both;
+}
+
+.home-fade-up {
+  animation: home-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.home-float {
+  animation: home-float 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-fade-in,
+  .home-fade-up,
+  .home-float {
+    animation: none;
+  }
+}
+
 /* Animación de resaltado para los marcadores de camiones en el mapa
    (vista "Camiones en Ruta", Google Maps AdvancedMarker). */
 @keyframes camion-en-ruta-pulso {

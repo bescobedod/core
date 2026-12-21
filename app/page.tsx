@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Header } from "./pages/Header";
 import { HomeView } from "./pages/HomeView";
 import { PendingOrdersView } from "./pages/PendingOrdersView";
 import { RegisterView } from "./pages/RegisterView";
-import { Home, LogOut, X, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { PedidosPolloView } from "./pages/PedidosPolloView";
 import { LoginView } from "./pages/LoginView";
 import { useMsal } from "@azure/msal-react"
@@ -41,6 +41,9 @@ import { AutorizarPedidosEspecialesView } from "./pages/AutorizarPedidosEspecial
 import { PedidosEspecialesView } from "./pages/PedidosEspecialesView";
 import { PedidosArtesanoView } from "./pages/PedidosArtesanoView";
 import { RastroPedidosArtesanoView } from "./pages/RastroPedidosArtesanoView";
+import { SidebarMenu } from "./SidebarMenu";
+import { useModulos } from "./useModulos";
+import { cn } from "./ui/utils";
 
 type View =
   "login"
@@ -89,6 +92,46 @@ export default function App() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [msLoginAttempted, setMsLoginAttempted] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<UserModel | null>(null);
+  const [menuColapsado, setMenuColapsado] = useState(false);
+  const [altoHeader, setAltoHeader] = useState(0);
+
+  // Una sola consulta de módulos, compartida por HomeView y el menú lateral.
+  const modulosState = useModulos(isValidated === true);
+
+  useEffect(() => {
+    setMenuColapsado(localStorage.getItem("menu_colapsado") === "1");
+  }, []);
+
+  const toggleMenuColapsado = () => {
+    setMenuColapsado((actual) => {
+      const nuevo = !actual;
+      try { localStorage.setItem("menu_colapsado", nuevo ? "1" : "0"); } catch {}
+      return nuevo;
+    });
+  };
+
+  const cerrarMenuMovil = useCallback(() => setIsMobileMenuOpen(false), []);
+
+  // Escape cierra el menú lateral móvil.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const alPresionar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", alPresionar);
+    return () => window.removeEventListener("keydown", alPresionar);
+  }, [isMobileMenuOpen]);
+
+  // Altura real del navbar (cambia entre móvil y escritorio): el contenido y el
+  // menú lateral empiezan justo debajo, sin hueco ni encimarse.
+  const headerRef = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const medir = () => setAltoHeader(el.getBoundingClientRect().height);
+    medir();
+    const observer = new ResizeObserver(medir);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const getMsErrorMessage = (errorMessage?: string | null) => {
     if (!errorMessage) return "Error en el inicio de sesión con Microsoft";
@@ -281,17 +324,74 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      <Header 
-      onViewChange={navigateTo} 
+      <Header
+      headerRef={headerRef}
+      onGoHome={() => navigateTo("home")}
       onLogout={handleLogout}
       onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
       isMobileMenuOpen={isMobileMenuOpen}
       userName={userData.nombre}
       userPhotoUrl={userPhotoUrl}
+      loginMethod={loginMethod}
       />
-      <div className="flex pt-[80px]">
-        <div className="flex-1 px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 lg:mr-64">
-          <div className="max-w-6xl mx-auto">
+      {/* Menú lateral de escritorio: fijo a la izquierda, debajo del navbar; 256 px o 80 px */}
+      <aside
+      id="menu-lateral"
+      aria-label="Menú principal"
+      style={{ top: altoHeader }}
+      className={cn(
+        "hidden lg:block fixed left-0 bottom-0 z-20 bg-white border-r border-gray-200 shadow-2xl overflow-hidden",
+        "transition-[width] duration-300 ease-in-out motion-reduce:transition-none",
+        menuColapsado ? "w-20" : "w-64"
+      )}
+      >
+        <SidebarMenu
+        currentView={currentView}
+        onNavigate={navigateTo}
+        modulosState={modulosState}
+        colapsado={menuColapsado}
+        onToggleColapsado={toggleMenuColapsado}
+        />
+      </aside>
+      {/* Menú lateral móvil: fondo oscuro + panel desde la izquierda, siempre expandido */}
+      <div
+      aria-hidden="true"
+      style={{ top: altoHeader }}
+      onClick={cerrarMenuMovil}
+      className={cn(
+        "lg:hidden fixed inset-x-0 bottom-0 z-40 bg-black/50 transition-opacity duration-300 motion-reduce:transition-none",
+        isMobileMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+      )}
+      />
+      <aside
+      id="menu-lateral-movil"
+      aria-label="Menú principal"
+      inert={!isMobileMenuOpen}
+      style={{ top: altoHeader }}
+      className={cn(
+        "lg:hidden fixed left-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl border-r border-gray-200",
+        "transition-[translate,visibility] duration-300 ease-in-out motion-reduce:transition-none",
+        isMobileMenuOpen ? "visible translate-x-0" : "invisible -translate-x-full"
+      )}
+      >
+        <SidebarMenu
+        currentView={currentView}
+        onNavigate={navigateTo}
+        modulosState={modulosState}
+        onNavegado={cerrarMenuMovil}
+        />
+      </aside>
+      <div style={{ paddingTop: altoHeader }}>
+        <main
+        className={cn(
+          "transition-[margin] duration-300 ease-in-out motion-reduce:transition-none",
+          menuColapsado ? "lg:ml-20" : "lg:ml-64",
+          // Mismo relleno que PioWeb; Inicio queda a ~24 px del navbar (su propio p-8 hace el resto)
+          "min-w-0 px-4 sm:px-6 lg:px-8 pb-4 sm:pb-6 lg:pb-8",
+          currentView === "home" ? "sm:-mt-1.5 lg:-mt-2" : "pt-2"
+        )}
+        >
+          <div className={currentView === "home" ? "w-full" : "max-w-6xl mx-auto"}>
             {currentView !== "home" && (
               <button
               onClick={goBack}
@@ -301,7 +401,7 @@ export default function App() {
                 <span className="font-medium">Atrás</span>
               </button>
             )}
-            {currentView === "home" && <HomeView onNavigate={navigateTo} />}
+            {currentView === "home" && <HomeView onNavigate={navigateTo} modulosState={modulosState} userName={userData.nombre} />}
             {currentView === "pedidos" && <PedidosPolloView />}
             {currentView === "gestionar-pedidos" && <PendingOrdersView />}
             {currentView === "compras" && <PurchaseRequestView onBack={goBack} />}
@@ -332,73 +432,7 @@ export default function App() {
             {currentView === "pedidos-artesano" && <PedidosArtesanoView />}
             {currentView === "rastro-pedidos-artesano" && <RastroPedidosArtesanoView />}
           </div>
-        </div>
-        <div className="hidden lg:block w-64 bg-white shadow-2xl border-l border-gray-200 flex-shrink-0 fixed top-[100px] right-0 bottom-0 h-[calc(100vh-80px)]">
-          <div className="p-6 flex flex-col h-full">
-            <div className="mb-8 pb-4 border-b border-gray-200">
-              <h2 className="text-gray-900">Menú</h2>
-            </div>
-            <nav className="space-y-3">
-              <button
-              onClick={() => navigateTo("home")}
-              className="w-full text-left px-5 py-4 rounded-xl transition-all text-gray-700 hover:bg-gray-100 flex items-center group"
-              >
-                <Home size={20} className="mr-3 text-gray-600 group-hover:text-[#2183AE]" />
-                <span>Inicio</span>
-              </button>
-              <button
-              onClick={() => handleLogout()}
-              className="w-full text-left px-5 py-4 rounded-xl transition-all text-red-600 hover:bg-red-50 flex items-center group"
-              >
-                <LogOut size={20} className="mr-3" />
-                <span>Cerrar Sesión</span>
-              </button>
-            </nav>
-          </div>
-        </div>
-        {isMobileMenuOpen && (
-          <>
-            <div
-            className="lg:hidden fixed inset-0 bg-black/50 z-40 top-[109px]"
-            onClick={() => setIsMobileMenuOpen(false)}
-            />
-            <div className="lg:hidden fixed top-[109px] right-0 bottom-0 w-64 bg-white shadow-2xl z-50 transform transition-transform duration-300">
-              <div className="p-6 flex flex-col h-full">
-                <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-200">
-                  <h2 className="text-gray-900">Menú</h2>
-                  <button
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                  >
-                    <X size={20} className="text-gray-600" />
-                  </button>
-                </div>
-                <nav className="space-y-3">
-                  <button
-                  onClick={() => {
-                    navigateTo("home");
-                    setIsMobileMenuOpen(false);
-                  }} 
-                  className="w-full text-left px-5 py-4 rounded-xl transition-all text-gray-700 hover:bg-gray-100 flex items-center group"
-                  >
-                    <Home size={20} className="mr-3 text-gray-600 group-hover:text-[#2183AE]" />
-                    <span>Inicio</span>
-                  </button>
-                  <button 
-                  onClick={() => {
-                    handleLogout();
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className="w-full text-left px-5 py-4 rounded-xl transition-all text-red-600 hover:bg-red-50 flex items-center group"
-                  >
-                    <LogOut size={20} className="mr-3" />
-                    <span>Cerrar Sesión</span>
-                  </button>
-                </nav>
-              </div>
-            </div>
-          </>
-        )}
+        </main>
       </div>
     </div>
   );

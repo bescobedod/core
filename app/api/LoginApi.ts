@@ -18,6 +18,8 @@ export async function validateLogin(email: string) {
     localStorage.setItem("nombre", data.user.first_name + ' ' + data.user.first_last_name);
     localStorage.setItem("login_method", "internal");
     localStorage.setItem("puesto", data.user.puesto_trabajo);
+    // Correo para el menú de cuenta: el corporativo o, si no hay, el de Microsoft.
+    localStorage.setItem("email", data.user.email_office ?? email);
   if(data.user.email_office === null ) {
     localStorage.setItem("email_office", "0");
   } else {
@@ -63,6 +65,7 @@ export async function login(identifier: string, password: string) {
   localStorage.setItem("nombre", data.user.first_name + ' ' + data.user.first_last_name);
   localStorage.setItem("login_method", "internal");
   localStorage.setItem("puesto", data.user.puesto_trabajo);
+  localStorage.setItem("email", data.user.email_office ?? "");
   if(data.user.email_office === null ) {
     localStorage.setItem("email_office", "0");
   } else {
