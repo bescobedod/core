@@ -112,14 +112,20 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
 
       const encabezados = [
         "Serie", "Número", "Verificador", "Monto", "Estatus", "Tipo",
-        "Fecha inicio", "Fecha vencimiento", "Solicitante", "Aprobador", "Motivo",
+        "Fecha inicio", "Fecha vencimiento", "Fecha Canjeo", "Solicitante", "Aprobador", "Motivo", "Empresa"
       ];
 
-      const filas = todos.map((c) => [
-        c.serie, c.numero, c.verificador, Number(c.monto), c.status, c.tipo,
-        formatoFecha(c.fecha_inicio), formatoFecha(c.fecha_vencimiento),
-        nombre(c.usuarioS), nombre(c.usuarioA), c.motivo,
-      ]);
+      const filas = todos.flatMap((c) => {
+        const fila = [
+          c.serie, c.numero, c.verificador, Number(c.monto), c.status, c.tipo,
+          formatoFecha(c.fecha_inicio), formatoFecha(c.fecha_vencimiento), formatoFecha(c.fecha_canjeo),
+          nombre(c.usuarioS), nombre(c.usuarioA), c.motivo, c.empresa
+        ];
+
+        const veces = Math.max(Number(c.contador_canje) || 0, 1);
+
+        return Array.from({ length: veces }, () => [...fila]);
+      });
 
       const csv = [encabezados, ...filas]
         .map((fila) => fila.map(celdaCsv).join(","))
@@ -276,17 +282,18 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           Hasta
           <Input type="date" value={filtros.hasta} onChange={(e) => cambiarFiltro("hasta", e.target.value)} />
         </label>
-        <button
+        <Button
+          variant="submit"
           type="button"
           onClick={() => {
             setPage(1);
             setFiltrosAplicados({ ...filtros });
           }}
-          className="self-end h-9 px-3 flex items-center justify-center gap-2 rounded-md bg-[#2183AE] text-white text-sm hover:bg-[#176b91] transition-colors"
+
         >
           <Search className="h-4 w-4" />
           Buscar
-        </button>
+        </Button>
         <button
           type="button"
           onClick={() => {
@@ -299,15 +306,16 @@ export default function RegistroCupones({ tipo }: HistorialCuponesProps) {
           <Eraser className="h-4 w-4" />
           Limpiar filtros
         </button>
-        <button
+        <Button
+          variant="success"
           type="button"
           onClick={handleDescargar}
           disabled={descargando || total === 0}
-          className="self-end h-9 px-3 flex items-center justify-center gap-2 rounded-md border border-[#2183AE] text-[#2183AE] text-sm hover:bg-[#2183AE] hover:text-white transition-colors disabled:opacity-50"
+
         >
           {descargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           Descargar
-        </button>
+        </Button>
         {errorUpdate && <p className="text-sm text-red-600">{errorUpdate}</p>}
         <Button
           type="button"

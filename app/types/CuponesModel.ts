@@ -17,6 +17,9 @@ export type Cupon = {
     documento: string;
     portador: string;
     propio: boolean;
+    empresa: string;
+    contador_canje: number;
+
 };
 
 export type HistorialCupon = {

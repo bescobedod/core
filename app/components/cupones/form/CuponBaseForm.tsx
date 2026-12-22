@@ -183,11 +183,7 @@ const handleConfirmar = async () => {
 };
 
 const labelClass = "block mb-1 text-sm font-medium text-gray-700";
-const editableInputClass =
-  "bg-white border border-gray-300 focus:border-[#2183AE] focus:ring-2 focus:ring-[#2183AE]/20 transition";
 
-const readOnlyInputClass =
-  "bg-gray-100 border border-gray-200 text-gray-500 cursor-not-allowed";
 
 return (
   <>
